@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SimulationCanvas } from './components/SimulationCanvas';
+import { SurfaceControls } from './components/SurfaceControls';
+import { useSurface } from './components/useSurface';
 import { FaceInteractionPanel } from './components/FaceInteractionPanel';
 import type { EyeEvent } from './simulation/faceInteraction';
 import { patternPresets, defaultPreset } from './presets/presets';
@@ -149,6 +151,7 @@ function getMotionEventSample(event: DeviceMotionEvent): MotionShakeSample | nul
 }
 
 function App() {
+  const surface = useSurface();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const canvasStageRef = useRef<HTMLDivElement | null>(null);
   const motionSampleRef = useRef<MotionShakeSample | null>(null);
@@ -707,7 +710,7 @@ function App() {
     }
 
     const link = document.createElement('a');
-    link.href = canvas.toDataURL('image/png');
+    link.href = surface.renderer.current?.capture() ?? canvas.toDataURL('image/png');
     link.download = 'turing-pattern.png';
     link.click();
   };
@@ -764,44 +767,81 @@ function App() {
           <h1 id="page-title">Turing Pattern Lab</h1>
         </div>
         <p className="intro-copy">
-          Explore how two virtual chemicals diffuse and react to form stripes, spots, cells,
-          coral-like growth, and maze structures.
+          Grow a pattern in 2D, then explore the same pattern on a landscape, a ring, or a sphere.
         </p>
       </section>
 
       <section className="workspace" aria-label="Interactive Turing pattern simulator">
-        <div
-          ref={canvasStageRef}
-          className={isCanvasView ? 'canvas-stage canvas-stage--immersive' : 'canvas-stage'}
-        >
-          <SimulationCanvas
-            canvasRef={canvasRef}
-            params={params}
-            isPaused={isPaused}
-            resetKey={resetKey}
-            scalePercent={scalePercent}
-            seedMode={seedMode}
-            simulationSize={simulationSize}
-            eyeClosedRef={eyeClosedRef}
-            stimulusRef={stimulusRef}
-            isAudioNoiseActive={isAudioNoiseActive}
-            audioSampleRef={audioSampleRef}
-            audioSensitivityPercent={audioSensitivityPercent}
-            isMotionShakeActive={isMotionShakeActive}
-            motionSampleRef={motionSampleRef}
-            motionSensitivityPercent={motionSensitivityPercent}
-            palette={patternPalette}
-          />
-          {isPresentationView && (
+        <section className="viewer" aria-label="Pattern viewer">
+          <div
+            ref={canvasStageRef}
+            className={isCanvasView ? 'canvas-stage canvas-stage--immersive' : 'canvas-stage'}
+          >
+            <div className="canvas-frame">
+              <SimulationCanvas
+                canvasRef={canvasRef}
+                drawSurface={surface.draw}
+                surfaceVisible={surface.status === 'ready'}
+                params={params}
+                isPaused={isPaused}
+                resetKey={resetKey}
+                scalePercent={scalePercent}
+                seedMode={seedMode}
+                simulationSize={simulationSize}
+                eyeClosedRef={eyeClosedRef}
+                stimulusRef={stimulusRef}
+                isAudioNoiseActive={isAudioNoiseActive}
+                audioSampleRef={audioSampleRef}
+                audioSensitivityPercent={audioSensitivityPercent}
+                isMotionShakeActive={isMotionShakeActive}
+                motionSampleRef={motionSampleRef}
+                motionSensitivityPercent={motionSensitivityPercent}
+                palette={patternPalette}
+              />
+              {surface.active && (
+                <canvas
+                  ref={surface.canvasRef}
+                  className="simulation-canvas surface-canvas"
+                  aria-label={surface.settings.mode + ' view. Arrow keys rotate, plus and minus zoom, Home resets.'}
+                  tabIndex={0}
+                  style={{ visibility: surface.status === 'ready' ? 'visible' : 'hidden' }}
+                />
+              )}
+            </div>
+            {isPresentationView && (
+              <button
+                type="button"
+                className="canvas-view-exit"
+                onClick={handleExitPresentationView}
+              >
+                Exit
+              </button>
+            )}
+          </div>
+
+          <SurfaceControls surface={surface} />
+          <div className="button-row">
+            <button type="button" onClick={() => setIsPaused(current => !current)}>
+              {isPaused ? 'Resume' : 'Pause'}
+            </button>
             <button
               type="button"
-              className="canvas-view-exit"
-              onClick={handleExitPresentationView}
+              onClick={handleFullscreen}
+              disabled={!canFullscreen}
+              aria-pressed={isPresentationView}
             >
-              Exit
+              {isPresentationView ? 'Exit Fullscreen' : 'Fullscreen'}
             </button>
-          )}
-        </div>
+            <button
+              type="button"
+              className="primary-action"
+              onClick={handleSavePng}
+              disabled={surface.status === 'loading'}
+            >
+              Save PNG
+            </button>
+          </div>
+        </section>
 
         <aside className="control-panel" aria-label="Simulation controls">
           <div className="preset-control-actions" aria-label="Preset quick actions">
@@ -1091,23 +1131,6 @@ function App() {
               };
             }}
           />
-
-          <div className="button-row">
-            <button type="button" onClick={() => setIsPaused((current) => !current)}>
-              {isPaused ? 'Resume' : 'Pause'}
-            </button>
-            <button
-              type="button"
-              onClick={handleFullscreen}
-              disabled={!canFullscreen}
-              aria-pressed={isPresentationView}
-            >
-              {isPresentationView ? 'Exit Fullscreen' : 'Fullscreen'}
-            </button>
-            <button type="button" className="primary-action" onClick={handleSavePng}>
-              Save PNG
-            </button>
-          </div>
         </aside>
       </section>
 
@@ -1118,6 +1141,7 @@ function App() {
           diffusion spreads them through space. The Gray-Scott model used here simulates two
           chemicals, A and B, competing across a grid. Changing Feed and Kill shifts the balance,
           so the same rules can become spots, stripes, branching forms, or maze-like paths.
+          In 3D, the concentration of B determines both color and surface height.
         </p>
       </section>
 

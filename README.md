@@ -10,10 +10,13 @@ Natural patterns such as animal markings, fish spots, shell patterns, and organi
 
 ## Implemented Features
 
-The current app uses a Gray-Scott simulation and starts automatically with the Zebra preset.
+The app starts in 2D with the Zebra preset. All four views share one two-dimensional Gray-Scott simulation.
 
 | Control | Behavior |
 | --- | --- |
+| 2D / Terrain / Torus / Sphere | Switch between a flat image, raised landscape, ring, and globe without restarting the simulation. The concentration of B drives color and relief. |
+| Height | Adjust relief from 0% to 200%. At 0% the pattern follows the smooth base shape. |
+| Auto rotate / Reset view | Orbit automatically or restore the initial camera position and zoom. Rotation is independent of Pause. |
 | Preset | Zebra, Giraffe, Leopard, Coral, Maze, and locally saved presets. Selecting one restarts the pattern with its parameters and Seed. |
 | Feed / Kill | Feed: 0.0120–0.0700; Kill: 0.0450–0.0720. Sliders and +/- buttons adjust values in steps of 0.0001 without restarting the pattern. |
 | Seed | Center, Stripe, Spots, Web, or Noise. Changes the initial chemical layout and restarts with the current parameters. This is not a reproducible numeric random seed. |
@@ -23,10 +26,12 @@ The current app uses a Gray-Scott simulation and starts automatically with the Z
 | Restart | Recreates the initial layout with the current parameters, colors, and scale. Randomized layouts may differ on each restart. |
 | Pause / Resume | Stops/resumes reaction-diffusion steps. Drawing and enabled sensor disturbances can still change the Canvas while paused. |
 | Save Preset / Delete Preset | Save current settings under a chosen name, or delete the selected user preset after confirmation. |
-| Save PNG | Downloads the current Canvas, including selected colors and disturbances, as `turing-pattern.png` at its internal resolution. |
+| Save PNG | Downloads `turing-pattern.png` at the simulation resolution in 2D or the rendering resolution in 3D, including the current view, lighting and background. |
 | Fullscreen | Uses the native Fullscreen API for the Canvas stage. If unavailable or rejected, opens an in-page Canvas View. Use Exit to return; Escape also exits Canvas View. |
 
-Tap or drag on the Canvas to inject chemical B locally. Normal view, native fullscreen, and Canvas View support the same gesture. Presentation views extend the Canvas behind display cutouts while keeping Exit within the safe area. Entering/exiting presentation view or resizing it can change the simulation dimensions and restart the pattern.
+In 2D, tap or drag to inject chemical B locally. In 3D, drag to orbit and pinch or scroll to zoom. With the 3D canvas focused, use the arrow keys, +/− and Home. Switch back to 2D to draw. These gestures also work in presentation views. Entering, leaving or resizing a presentation view can change the simulation dimensions and restart the pattern.
+
+Three.js loads on the first 3D selection. If the module cannot load, WebGL 2 is unavailable or the graphics context is lost, the app returns to 2D. Select a 3D view to retry. Reload if the module is still unavailable. Height and auto rotation are session controls and are excluded from saved presets. Returning to 2D releases 3D resources and resets the camera.
 
 The layout places the Canvas above the controls at widths of 820px or less. A short explanation and the `© 2026 Bamboosato  v1.0.0` footer appear in normal view.
 
@@ -38,7 +43,7 @@ The layout places the Canvas above the controls at widths of 820px or less. A sh
 
 Phone motion and Audio noise controls appear only when the relevant APIs exist and the viewport is at most 820px wide or the pointer is coarse. Eye interaction is available in the normal control panel on desktop and mobile. Sensor permissions are requested after a button action. Camera and microphone use require a secure context such as HTTPS or localhost.
 
-Camera frames and microphone recordings are not stored or uploaded by the app. Camera startup downloads the Face Landmarker model from Google storage and WASM from jsDelivr, so it needs network access. The simulation itself uses Canvas 2D; Face Landmarker requests its GPU delegate.
+Camera frames and microphone recordings are not stored or uploaded by the app. Camera startup downloads the Face Landmarker model from Google storage and WASM from jsDelivr, so it needs network access. Face Landmarker requests its GPU delegate and can compete with 3D rendering for GPU time.
 
 ## Local Preset Storage
 
@@ -53,7 +58,7 @@ Storage is specific to the browser and site origin. Clearing site data removes p
 - React
 - TypeScript
 - Vite
-- HTML Canvas
+- Canvas 2D and Three.js with WebGL 2 and OrbitControls ([MIT license](public/three-LICENSE.txt))
 - MediaPipe Tasks Vision (optional face input)
 - Vitest
 - Client-side only architecture
