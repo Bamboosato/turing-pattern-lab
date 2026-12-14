@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   type MouseEvent,
   type PointerEvent,
@@ -40,6 +41,8 @@ type BrushPoint = {
 
 type SimulationCanvasProps = {
   canvasRef: RefObject<HTMLCanvasElement | null>;
+  drawSurface: (state: SimulationState, palette: PatternPalette, time: number) => boolean;
+  surfaceVisible: boolean;
   params: ReactionDiffusionParams;
   isPaused: boolean;
   isAudioNoiseActive: boolean;
@@ -59,6 +62,8 @@ type SimulationCanvasProps = {
 
 export function SimulationCanvas({
   canvasRef,
+  drawSurface,
+  surfaceVisible,
   params,
   isPaused,
   isAudioNoiseActive,
@@ -330,13 +335,20 @@ export function SimulationCanvas({
     simulationSize.width,
   ]);
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    const context = canvas?.getContext('2d', { alpha: false });
-
-    if (!canvas || !context) {
-      return;
+  // 3D中は2D描画を省くため、復帰時は次の計算ステップを待たずに描き直す。
+  useLayoutEffect(() => {
+    if (surfaceVisible) return;
+    const state = stateRef.current;
+    const image = imageDataRef.current;
+    if (state && image) {
+      writePatternImageData(state, image, paletteRef.current);
+      canvasRef.current?.getContext('2d')?.putImageData(image, 0, 0);
     }
+  }, [canvasRef, surfaceVisible]);
+
+  useEffect(() => {
+    const context = canvasRef.current?.getContext('2d', { alpha: false });
+    if (!context) return;
 
     let animationFrame = 0;
 
@@ -344,7 +356,7 @@ export function SimulationCanvas({
       const state = stateRef.current;
       const imageData = imageDataRef.current;
 
-        if (state && imageData) {
+      if (state && imageData) {
         const stimulus = stimulusRef?.current;
         if (stimulus) {
           injectActivator(state, stimulus.x * state.width, stimulus.y * state.height, { radius: Math.max(4, state.width * 0.04), strength: stimulus.strength });
@@ -383,8 +395,10 @@ export function SimulationCanvas({
           stepSimulation(state, stepParams, STEPS_PER_FRAME);
         }
 
-        writePatternImageData(state, imageData, paletteRef.current);
-        context.putImageData(imageData, 0, 0);
+        if (!drawSurface(state, paletteRef.current, time)) {
+          writePatternImageData(state, imageData, paletteRef.current);
+          context.putImageData(imageData, 0, 0);
+        }
       }
 
       animationFrame = requestAnimationFrame(tick);
@@ -395,12 +409,13 @@ export function SimulationCanvas({
     return () => {
       cancelAnimationFrame(animationFrame);
     };
-  }, [canvasRef]);
+  }, [canvasRef, drawSurface]);
 
   return (
     <canvas
       ref={canvasRef}
       className="simulation-canvas"
+      aria-hidden={surfaceVisible}
       aria-label="Animated Gray-Scott reaction-diffusion pattern"
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}

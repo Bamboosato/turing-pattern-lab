@@ -1,0 +1,32 @@
+import { patternIntensity } from './render';
+import type { SimulationSize } from './size';
+
+export type SurfaceMode = 'Terrain' | 'Torus' | 'Sphere';
+
+export type SurfaceSettings = {
+  mode: '2D' | SurfaceMode;
+  height: number;
+  autoRotate: boolean;
+};
+
+// シミュレーションの格子数を変えずに、描画バッファだけを制限する。
+export function surfaceViewport(width: number, height: number, pixelRatio: number) {
+  const scale = Math.min(pixelRatio, 2, 1440 / Math.max(width, height));
+  const aspect = width / height;
+  return {
+    width: Math.max(1, Math.round(width * scale)),
+    height: Math.max(1, Math.round(height * scale)),
+    halfWidth: 1.12 * Math.max(1, aspect),
+    halfHeight: 1.12 * Math.max(1, 1 / aspect),
+  };
+}
+
+export function writeSurfaceField(b: Float32Array, pixels: Uint8Array) {
+  for (let i = 0; i < b.length; i++) {
+    pixels[i] = Math.round(patternIntensity(b[i]) * 255);
+  }
+}
+
+export function surfaceSegments({ width, height }: SimulationSize) {
+  return { u: Math.min(256, width), v: Math.min(256, height) };
+}
