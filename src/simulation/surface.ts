@@ -1,4 +1,5 @@
 import { patternIntensity } from './render';
+import type { Appearance } from './material';
 import type { SimulationSize } from './size';
 
 export type SurfaceMode = 'Terrain' | 'Torus' | 'Sphere';
@@ -7,6 +8,7 @@ export type SurfaceSettings = {
   mode: '2D' | SurfaceMode;
   height: number;
   autoRotate: boolean;
+  appearance: Appearance;
 };
 
 export type SurfaceCamera = {
@@ -15,7 +17,9 @@ export type SurfaceCamera = {
   zoom: number;
 };
 
-export type SavedView = { mode: '2D' } | (SurfaceSettings & { mode: SurfaceMode } & SurfaceCamera);
+export type SavedView = { mode: '2D' } | (
+  Omit<SurfaceSettings, 'mode' | 'appearance'> & { mode: SurfaceMode; appearance?: Appearance } & SurfaceCamera
+);
 
 export const MIN_ZOOM = 0.6;
 export const MAX_ZOOM = 4;

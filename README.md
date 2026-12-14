@@ -22,7 +22,9 @@ The app starts in 2D with the Zebra preset. All four views share one two-dimensi
 | Feed / Kill | Feed: 0.0120–0.0700; Kill: 0.0450–0.0720. Sliders and +/- buttons adjust values in steps of 0.0001 without restarting the pattern. |
 | Seed | Center, Stripe, Spots, Web, or Noise. Changes the initial chemical layout and restarts with the current parameters. This is not a reproducible numeric random seed. |
 | Scale | Internal simulation resolution from 50% to 200%, in steps of 10%. Normal view is 224 × 224 cells at 100%. Changing resolution restarts the pattern. |
-| Background / Material | Change the two rendering colors without restarting. Reset Colors restores `#e6b01a` / `#2edeef`. |
+| Base / Pattern | Change the two rendering colors without restarting. Reset colors restores `#e6b01a` / `#2edeef`. |
+| Material | Standard, Matte, Ceramic, Metal, Glass, Rubber, Stone, Neon or Iridescent. Selecting a finish resets its roughness, metalness and emission while keeping colors, height and light. Glass simulates highlights without transparency or refraction. |
+| Adjust surface | Jump to height, colors and Finish & lighting. Adjust roughness, metalness and emission (0–100%), light direction (0–360°) and intensity (0–200%). Reset finish and Reset light work independently. |
 | Random | Selects new Feed/Kill values and an initial layout, then restarts. Candidates are screened for early pattern activity; long-term activity is not guaranteed. |
 | Restart | Recreates the initial layout with the current parameters, colors, and scale. Randomized layouts may differ on each restart. |
 | Pause / Resume | Stops/resumes reaction-diffusion steps. Drawing and enabled sensor disturbances can still change the Canvas while paused. |
@@ -34,21 +36,23 @@ In 2D or 3D Draw mode, tap or drag to inject chemical B, even while paused. Each
 
 Three.js loads on the first 3D selection. If the module cannot load, WebGL 2 is unavailable or the graphics context is lost, the app returns to 2D. Select a 3D view to retry. Reload if the module is still unavailable. Returning to 2D releases 3D resources and resets the camera.
 
-The layout places the Canvas above the controls at widths of 820px or less. A short explanation and the `© 2026 Bamboosato  v1.0.0` footer appear in normal view.
+The viewer stays above the scrolling controls on portrait phones and beside them on wide screens. Use **Pattern** for presets, reaction settings and the short explanation, **Surface** for colors and 3D materials, and **Sensors** for optional inputs. Switching from 2D to 3D opens Surface unless you are using Sensors. Save preset and Save PNG are in the header.
 
 ## Optional Sensor Inputs
+
+Inputs stay enabled across settings panels. The Sensors badge counts active and starting inputs. Use Turn all off to stop them together, including pending requests. In fullscreen use Stop sensors.
 
 - **Phone motion:** Enable Shake / Stop Shake toggles disturbance from device motion. Sensitivity is 50%–200% in steps of 10%, initially 100%.
 - **Audio noise:** Enable Audio / Stop Audio uses microphone volume and low/mid/high frequency energy to disturb the simulation. Mid-band energy temporarily modulates simulation parameters without changing the Feed/Kill controls. Sensitivity is 50%–200% in steps of 10%, initially 100%. Going to the background stops the microphone; enable it again manually after returning.
 - **Eye interaction:** Start Camera / Stop Camera enables MediaPipe Face Landmarker for one face. Head direction and eye-local iris movement are combined into five directions with an automatic baseline. Reopening after a blink injects a stimulus in that direction; reopening after at least 1200ms of eye closure injects a stronger stimulus. Closed eyes stop reaction-diffusion steps independently of the Pause button.
 
-Phone motion and Audio noise controls appear only when the relevant APIs exist and the viewport is at most 820px wide or the pointer is coarse. Eye interaction is available in the normal control panel on desktop and mobile. Sensor permissions are requested after a button action. Camera and microphone use require a secure context such as HTTPS or localhost.
+Phone motion and Audio noise controls appear when the viewport is at most 820px wide or the pointer is coarse. Missing APIs show as Unavailable. Eye interaction is available in the normal control panel on desktop and mobile. Sensor permissions are requested after a button action. Camera and microphone use require a secure context such as HTTPS or localhost.
 
 Camera frames and microphone recordings are not stored or uploaded by the app. Camera startup downloads the Face Landmarker model from Google storage and WASM from jsDelivr, so it needs network access. Face Landmarker requests its GPU delegate and can compete with 3D rendering for GPU time.
 
 ## Local Preset Storage
 
-Presets use this browser's localStorage (`turing-pattern-lab:user-presets:v1`). They contain Feed/Kill, diffusion coefficients, Seed layout, colors, Scale, view, name and creation time. A 3D view includes the shape, height, camera angles, zoom and auto rotation. Loading a saved 3D view starts in Rotate mode. Built-in presets and older presets without a view keep the current view.
+Presets use this browser's localStorage (`turing-pattern-lab:user-presets:v1`). They contain Feed/Kill, diffusion coefficients, Seed layout, colors, Scale, view, name and creation time. A 3D view includes the shape, height, camera angles, zoom, auto rotation, material, finish and lighting. Loading a saved 3D view starts in Rotate mode. Missing or invalid appearance data uses Standard with default lighting. Built-in presets and older presets without a view keep the current view.
 
 Presets exclude the current chemical field, brush strokes, exact randomized layout, pause state, fullscreen state and sensor settings. Use Save PNG to keep the visible result.
 

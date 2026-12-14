@@ -1,3 +1,5 @@
+import { MATERIALS } from './material';
+
 // 物質Bの増減に沿って頂点を動かし、隣接セルとの差から照明用の法線を求める。
 export const surfaceVertex = `
 uniform sampler2D field;
@@ -47,20 +49,66 @@ export const surfaceFragment = `
 uniform sampler2D field;
 uniform vec3 backgroundColor;
 uniform vec3 materialColor;
+uniform int styleId;
+uniform float rough, metal, emission, direction, strength;
 varying vec3 surfaceNormal;
 varying vec2 fieldUv;
 
 void main() {
   vec3 n = normalize(surfaceNormal);
-  vec3 key = normalize(vec3(-0.65, 0.8, 0.7));
-  vec3 halfVector = normalize(key + vec3(0.0, 0.0, 1.0));
-  float diffuse = max(dot(n, key), 0.0);
-  float specular = pow(max(dot(n, halfVector), 0.0), 35.0);
+  float b = texture2D(field, fieldUv).r;
+  vec3 pigment = mix(backgroundColor, materialColor, b);
+  vec3 key = normalize(vec3(cos(direction), sin(direction), 0.68));
+  vec3 eye = vec3(0.0, 0.0, 1.0);
+  float diffuse = max(0.0, dot(n, key));
   float rim = pow(1.0 - clamp(n.z, 0.0, 1.0), 3.0);
-  vec3 pigment = mix(backgroundColor, materialColor, texture2D(field, fieldUv).r);
-  vec3 lit = pigment * (0.20 + 0.96 * diffuse + 0.08 * n.y);
-  lit += vec3(0.32 * specular) + vec3(0.12, 0.18, 0.22) * rim;
-  gl_FragColor = vec4(lit, 1.0);
+  float exponent = mix(4.0, 198.0, pow(1.0 - rough, 2.0));
+  float specular = pow(max(0.0, dot(n, normalize(key + eye))), exponent);
+  vec3 reflected = reflect(-eye, n);
+  vec3 edge = vec3(0.12, 0.18, 0.22);
+  float gloss = 0.8;
+  float glass = 0.0;
+
+  if (styleId == ${MATERIALS.indexOf('Matte')}) {
+    gloss = 0.14;
+  } else if (styleId == ${MATERIALS.indexOf('Ceramic')}) {
+    gloss = 1.24;
+    pigment += 0.045;
+  } else if (styleId == ${MATERIALS.indexOf('Glass')}) {
+    pigment *= 0.24 + rim * 2.0;
+    edge = vec3(0.4, 0.72, 0.89);
+    gloss = 1.35;
+    glass = 0.58;
+  } else if (styleId == ${MATERIALS.indexOf('Rubber')}) {
+    pigment *= 0.46;
+    gloss = 0.35;
+    edge *= 0.26;
+  } else if (styleId == ${MATERIALS.indexOf('Stone')}) {
+    vec2 p = floor(fieldUv * 520.0);
+    float grain = fract(sin(dot(p, vec2(12.9898, 78.233))) * 4375.5453);
+    pigment = mix(pigment, vec3(dot(pigment, vec3(0.33))), 0.46) * (0.43 + grain * 1.1);
+    gloss = 0.24;
+  } else if (styleId == ${MATERIALS.indexOf('Neon')}) {
+    pigment *= 0.18 + 0.92 * b;
+    edge = materialColor * 0.65;
+  } else if (styleId == ${MATERIALS.indexOf('Iridescent')}) {
+    float shift = (1.0 - n.z) * 5.0 + reflected.y * 1.15 + b * 2.3;
+    vec3 film = 0.52 + 0.48 * cos(shift + vec3(2.1, 4.3, 5.9));
+    pigment = mix(pigment, film * film * (0.04 + 0.86 * b), 0.35);
+    edge = film * 0.73;
+  }
+
+  vec3 lit = pigment * (0.2 + strength * (0.96 * diffuse + 0.08 * n.y)) * (1.0 - metal * 0.58);
+  vec3 shine = mix(vec3(1.0), pigment, metal * 0.81) * specular * gloss;
+  // 環境画像を読み込まず、反射方向から帯状のハイライトを作る。
+  if (metal > 0.0 || glass > 0.0) {
+    float band = dot(reflected, normalize(vec3(0.32, 0.9, -0.3)));
+    float studio = pow(abs(band), mix(22.0, 3.0, rough)) + 0.6 * smoothstep(0.55, 0.6, reflected.x);
+    shine += studio * (metal * (pigment + 0.15) * 1.74 + glass);
+  }
+  lit += strength * (shine * (1.0 - rough) + edge * rim);
+  lit += emission * (pigment * 0.88 + materialColor * b * b * 0.62);
+  gl_FragColor = vec4(max(vec3(0.0), lit), 1.0);
   #include <colorspace_fragment>
 }
 `;

@@ -18,7 +18,12 @@ const TASKS_VISION_WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vis
 
 type Status = 'idle' | 'starting' | 'active' | 'error';
 
-export function FaceInteractionPanel({ onEyeEvent, onEyeClosedChange }: { onEyeEvent?: (event: EyeEvent, position: { x: number; y: number }) => void; onEyeClosedChange?: (closed: boolean) => void }) {
+export function FaceInteractionPanel({ onEyeEvent, onEyeClosedChange, onEnabled }: {
+  onEyeEvent: (event: EyeEvent, position: { x: number; y: number }) => void;
+  onEyeClosedChange: (closed: boolean) => void;
+  onEnabled: (enabled: boolean) => void;
+}) {
+  const generation = useRef(0);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const landmarkerRef = useRef<FaceLandmarker | null>(null);
@@ -37,31 +42,51 @@ export function FaceInteractionPanel({ onEyeEvent, onEyeClosedChange }: { onEyeE
 
   async function start() {
     if (status === 'starting' || status === 'active') return;
+    const attempt = ++generation.current;
     setStatus('starting'); setError('');
+    onEnabled(true);
     eyeStateRef.current = createEyeInteractionState();
     faceStateRef.current = createFaceInteractionState();
     lastStimulusAtRef.current = 0;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+      if (attempt !== generation.current) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
       streamRef.current = stream;
       if (!videoRef.current) throw new Error('Video element unavailable');
       videoRef.current.srcObject = stream;
       await videoRef.current.play();
+      if (attempt !== generation.current) return;
       const vision = await FilesetResolver.forVisionTasks(TASKS_VISION_WASM_URL);
-      landmarkerRef.current = await FaceLandmarker.createFromOptions(vision, {
+      if (attempt !== generation.current) return;
+      const landmarker = await FaceLandmarker.createFromOptions(vision, {
         baseOptions: { modelAssetPath: MODEL_URL, delegate: 'GPU' },
         runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true,
         outputFacialTransformationMatrixes: true,
       });
+      if (attempt !== generation.current) {
+        landmarker.close();
+        return;
+      }
+      landmarkerRef.current = landmarker;
       setStatus('active');
       frameRef.current = requestAnimationFrame(loop);
     } catch (cause) {
+      if (attempt !== generation.current) return;
       setError(cause instanceof DOMException && cause.name === 'NotAllowedError' ? 'Camera permission was denied.' : 'Camera or face model initialization failed.');
       stop(); setStatus('error');
     }
   }
 
   function stop() {
+    generation.current++;
+    onEnabled(false);
+    onEyeClosedChange(false);
+    lastTimeRef.current = 0;
+    setEyeLabel('OPEN');
+    setGaze('unknown');
     if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
     frameRef.current = null;
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -126,7 +151,7 @@ export function FaceInteractionPanel({ onEyeEvent, onEyeClosedChange }: { onEyeE
       <button type="button" onClick={start} disabled={status === 'starting' || status === 'active'}>
         Start Camera
       </button>
-      <button type="button" onClick={stop} disabled={status !== 'active'}>
+      <button type="button" onClick={stop} disabled={status !== 'active' && status !== 'starting'}>
         Stop Camera
       </button>
     </div>
