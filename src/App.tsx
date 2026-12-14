@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SimulationCanvas } from './components/SimulationCanvas';
-import { SurfaceControls } from './components/SurfaceControls';
+import { SurfaceControls, SurfaceTools } from './components/SurfaceControls';
 import { useSurface } from './components/useSurface';
 import { FaceInteractionPanel } from './components/FaceInteractionPanel';
 import type { EyeEvent } from './simulation/faceInteraction';
@@ -151,7 +151,6 @@ function getMotionEventSample(event: DeviceMotionEvent): MotionShakeSample | nul
 }
 
 function App() {
-  const surface = useSurface();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const canvasStageRef = useRef<HTMLDivElement | null>(null);
   const motionSampleRef = useRef<MotionShakeSample | null>(null);
@@ -171,6 +170,7 @@ function App() {
   const [baseSimulationSize, setBaseSimulationSize] =
     useState<SimulationSize>(NORMAL_SIMULATION_SIZE);
   const [scalePercent, setScalePercent] = useState(100);
+  const surface = useSurface(scalePercent);
   const [patternPalette, setPatternPalette] =
     useState<PatternPalette>(DEFAULT_PATTERN_PALETTE);
   const [resetKey, setResetKey] = useState(0);
@@ -197,6 +197,7 @@ function App() {
     () => userPresets.find((preset) => preset.id === selectedPresetId),
     [selectedPresetId, userPresets],
   );
+  const savedView = selectedUserPreset?.view;
 
   const simulationSize = useMemo(
     () => getScaledSimulationSize(baseSimulationSize, scalePercent),
@@ -477,6 +478,7 @@ function App() {
 
     const savedUserPreset = userPresets.find((userPreset) => userPreset.id === preset.id);
     const savedPalette = savedUserPreset?.palette;
+    if (savedUserPreset?.view) surface.restoreView(savedUserPreset.view);
 
     if (savedPalette) {
       setPatternPalette(savedPalette);
@@ -664,6 +666,8 @@ function App() {
   };
 
   const handleSavePreset = () => {
+    const view = surface.saveView();
+    if (!view) return;
     const defaultName = selectedPreset
       ? `${selectedPreset.name} Custom`
       : getDefaultUserPresetName(userPresets.length);
@@ -674,6 +678,7 @@ function App() {
     }
 
     const userPreset = createUserPreset({
+      view,
       name: requestedName || defaultName,
       params,
       seedMode,
@@ -801,21 +806,26 @@ function App() {
               {surface.active && (
                 <canvas
                   ref={surface.canvasRef}
-                  className="simulation-canvas surface-canvas"
-                  aria-label={surface.settings.mode + ' view. Arrow keys rotate, plus and minus zoom, Home resets.'}
+                  className={`simulation-canvas surface-canvas${surface.drawing ? ' is-drawing' : ''}`}
+                  aria-label={surface.settings.mode + (surface.drawing
+                    ? ' view. Tap or drag to draw on the surface.'
+                    : ' view. Arrow keys rotate, plus and minus zoom, Home resets.')}
                   tabIndex={0}
                   style={{ visibility: surface.status === 'ready' ? 'visible' : 'hidden' }}
                 />
               )}
             </div>
             {isPresentationView && (
-              <button
-                type="button"
-                className="canvas-view-exit"
-                onClick={handleExitPresentationView}
-              >
-                Exit
-              </button>
+              <div className="presentation-actions">
+                {surface.active && <SurfaceTools surface={surface} />}
+                <button
+                  type="button"
+                  className="canvas-view-exit"
+                  onClick={handleExitPresentationView}
+                >
+                  Exit
+                </button>
+              </div>
             )}
           </div>
 
@@ -874,7 +884,7 @@ function App() {
                 <optgroup label="Saved">
                   {userPresets.map((preset) => (
                     <option key={preset.id} value={preset.id}>
-                      {preset.name}
+                      {preset.name}{preset.view ? ' · ' + preset.view.mode : ''}
                     </option>
                   ))}
                 </optgroup>
@@ -888,9 +898,14 @@ function App() {
           </p>
 
           <div className="preset-actions">
-            <button type="button" onClick={handleSavePreset}>
+            <button type="button" onClick={handleSavePreset} disabled={surface.status === 'loading'}>
               Save Preset
             </button>
+            {savedView && (
+              <button type="button" onClick={() => surface.restoreView(savedView)}>
+                Restore view
+              </button>
+            )}
             {selectedPresetId && isUserPresetId(selectedPresetId) && (
               <button
                 type="button"

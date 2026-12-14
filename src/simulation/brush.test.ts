@@ -32,6 +32,20 @@ describe('injectActivator', () => {
 
     expect(() => injectActivator(state, 0, 0, { radius: 5, strength: 0.6 })).not.toThrow();
     expect(state.b[0]).toBeGreaterThan(0);
+    expect(state.b[state.width - 1]).toBe(0);
+    expect(state.b.at(-1)).toBe(0);
+  });
+
+  it('wraps longitude on a sphere and both seams on a torus', () => {
+    const sphere = createFlatState();
+    const torus = createFlatState();
+    const options = { radius: 3, strength: 0.6, wrapX: true };
+    injectActivator(sphere, 0, 0, options);
+    injectActivator(torus, 0, 0, { ...options, wrapY: true });
+    expect(sphere.b[sphere.width - 1]).toBeCloseTo(sphere.b[1]);
+    expect(sphere.b.at(-1)).toBe(0);
+    expect(torus.b.at(-1)).toBeCloseTo(torus.b[torus.width + 1]);
+    expect(torus.b.at(-1)).toBeGreaterThan(0);
   });
 
   it('does not mutate the state when strength or radius is inactive', () => {

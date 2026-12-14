@@ -24,6 +24,43 @@ function createMemoryStorage(initialValue?: string): Pick<Storage, 'getItem' | '
 }
 
 describe('user presets', () => {
+  it('round trips flat and 3D views without saving drawing or simulation state', () => {
+    const storage = createMemoryStorage();
+    const base = {
+      name: 'View',
+      params: { feed: 0.029, kill: 0.057, diffA: 1, diffB: 0.5 },
+      seedMode: 'center' as const,
+    };
+    const camera = { height: 0, autoRotate: true, azimuth: -2.7, polar: 1, zoom: 4 };
+    const presets = [
+      createUserPreset({ ...base, view: { mode: '2D' } }),
+      createUserPreset({ ...base, view: { mode: 'Terrain', ...camera } }),
+      createUserPreset({ ...base, view: { mode: 'Torus', ...camera, height: 200 } }),
+      createUserPreset({ ...base, view: { mode: 'Sphere', ...camera, polar: 2.8, zoom: 0.6 } }),
+    ];
+    saveUserPresets(presets, storage);
+    const restored = loadUserPresets(storage);
+    expect(restored).toEqual(presets);
+    expect(restored.map(p => p.view?.mode)).toEqual(['2D', 'Terrain', 'Torus', 'Sphere']);
+    expect(restored[1].view).toEqual({ mode: 'Terrain', ...camera });
+  });
+
+  it('keeps the simulation preset when a saved view is damaged or absent', () => {
+    const base = createUserPreset({
+      name: 'Legacy',
+      params: { feed: 0.029, kill: 0.057, diffA: 1, diffB: 0.5 },
+      seedMode: 'center',
+    });
+    const view = { mode: 'Terrain', height: 100, autoRotate: false, azimuth: 0, polar: 1, zoom: 1 };
+    for (const invalid of [
+      { mode: 'Cube' }, { height: 37 }, { height: 205 }, { autoRotate: 'false' },
+      { azimuth: null }, { polar: 2.7 }, { zoom: 0 }, { zoom: 4.1 },
+    ]) {
+      expect(parseUserPresets(JSON.stringify([{ ...base, view: { ...view, ...invalid } }])))
+        .toEqual([base]);
+    }
+  });
+
   it('creates a saved preset from the current simulation settings', () => {
     const preset = createUserPreset({
       name: '  Random keeper  ',

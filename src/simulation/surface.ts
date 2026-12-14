@@ -9,6 +9,21 @@ export type SurfaceSettings = {
   autoRotate: boolean;
 };
 
+export type SurfaceCamera = {
+  azimuth: number;
+  polar: number;
+  zoom: number;
+};
+
+export type SavedView = { mode: '2D' } | (SurfaceSettings & { mode: SurfaceMode } & SurfaceCamera);
+
+export const MIN_ZOOM = 0.6;
+export const MAX_ZOOM = 4;
+
+export function maxPolarAngle(mode: SurfaceMode) {
+  return mode === 'Terrain' ? Math.PI * 0.485 : Math.PI;
+}
+
 // シミュレーションの格子数を変えずに、描画バッファだけを制限する。
 export function surfaceViewport(width: number, height: number, pixelRatio: number) {
   const scale = Math.min(pixelRatio, 2, 1440 / Math.max(width, height));

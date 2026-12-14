@@ -16,7 +16,8 @@ The app starts in 2D with the Zebra preset. All four views share one two-dimensi
 | --- | --- |
 | 2D / Terrain / Torus / Sphere | Switch between a flat image, raised landscape, ring, and globe without restarting the simulation. The concentration of B drives color and relief. |
 | Height | Adjust relief from 0% to 200%. At 0% the pattern follows the smooth base shape. |
-| Auto rotate / Reset view | Orbit automatically or restore the initial camera position and zoom. Rotation is independent of Pause. |
+| Rotate / Draw | In 3D, switch between camera controls and painting directly on the visible surface. Available in fullscreen too. |
+| Auto rotate / Reset view | Orbit automatically or restore the initial camera position and zoom. Draw temporarily suspends automatic rotation. Pause only stops simulation steps. |
 | Preset | Zebra, Giraffe, Leopard, Coral, Maze, and locally saved presets. Selecting one restarts the pattern with its parameters and Seed. |
 | Feed / Kill | Feed: 0.0120–0.0700; Kill: 0.0450–0.0720. Sliders and +/- buttons adjust values in steps of 0.0001 without restarting the pattern. |
 | Seed | Center, Stripe, Spots, Web, or Noise. Changes the initial chemical layout and restarts with the current parameters. This is not a reproducible numeric random seed. |
@@ -25,13 +26,13 @@ The app starts in 2D with the Zebra preset. All four views share one two-dimensi
 | Random | Selects new Feed/Kill values and an initial layout, then restarts. Candidates are screened for early pattern activity; long-term activity is not guaranteed. |
 | Restart | Recreates the initial layout with the current parameters, colors, and scale. Randomized layouts may differ on each restart. |
 | Pause / Resume | Stops/resumes reaction-diffusion steps. Drawing and enabled sensor disturbances can still change the Canvas while paused. |
-| Save Preset / Delete Preset | Save current settings under a chosen name, or delete the selected user preset after confirmation. |
+| Save Preset / Restore view / Delete Preset | Save simulation and view settings, restore just the selected preset's view without restarting the pattern, or delete the preset after confirmation. |
 | Save PNG | Downloads `turing-pattern.png` at the simulation resolution in 2D or the rendering resolution in 3D, including the current view, lighting and background. |
 | Fullscreen | Uses the native Fullscreen API for the Canvas stage. If unavailable or rejected, opens an in-page Canvas View. Use Exit to return; Escape also exits Canvas View. |
 
-In 2D, tap or drag to inject chemical B locally. In 3D, drag to orbit and pinch or scroll to zoom. With the 3D canvas focused, use the arrow keys, +/− and Home. Switch back to 2D to draw. These gestures also work in presentation views. Entering, leaving or resizing a presentation view can change the simulation dimensions and restart the pattern.
+In 2D or 3D Draw mode, tap or drag to inject chemical B, even while paused. Each stroke follows the visible surface at the start of the stroke. The background and the hole in the ring have no effect. In Rotate mode, drag to orbit and pinch or scroll to zoom. With the canvas focused, use the arrow keys, +/− and Home. Entering, leaving or resizing a presentation view can change the simulation dimensions and restart the pattern.
 
-Three.js loads on the first 3D selection. If the module cannot load, WebGL 2 is unavailable or the graphics context is lost, the app returns to 2D. Select a 3D view to retry. Reload if the module is still unavailable. Height and auto rotation are session controls and are excluded from saved presets. Returning to 2D releases 3D resources and resets the camera.
+Three.js loads on the first 3D selection. If the module cannot load, WebGL 2 is unavailable or the graphics context is lost, the app returns to 2D. Select a 3D view to retry. Reload if the module is still unavailable. Returning to 2D releases 3D resources and resets the camera.
 
 The layout places the Canvas above the controls at widths of 820px or less. A short explanation and the `© 2026 Bamboosato  v1.0.0` footer appear in normal view.
 
@@ -47,7 +48,9 @@ Camera frames and microphone recordings are not stored or uploaded by the app. C
 
 ## Local Preset Storage
 
-Presets use this browser's localStorage (`turing-pattern-lab:user-presets:v1`). They contain Feed/Kill, diffusion coefficients, Seed layout, background/material colors, and Scale, with a name and creation time. They do not contain the current chemical field, exact randomized layout, pause state, fullscreen state, or sensor permissions, enabled states, and sensitivities.
+Presets use this browser's localStorage (`turing-pattern-lab:user-presets:v1`). They contain Feed/Kill, diffusion coefficients, Seed layout, colors, Scale, view, name and creation time. A 3D view includes the shape, height, camera angles, zoom and auto rotation. Loading a saved 3D view starts in Rotate mode. Built-in presets and older presets without a view keep the current view.
+
+Presets exclude the current chemical field, brush strokes, exact randomized layout, pause state, fullscreen state and sensor settings. Use Save PNG to keep the visible result.
 
 Only the latest 30 valid presets are persisted, although the current session can show more. Names are trimmed, whitespace-normalized, and limited to 40 characters. Older presets without colors or Scale remain usable; selecting them keeps the current colors or Scale. Built-in presets also keep the current colors and Scale.
 
