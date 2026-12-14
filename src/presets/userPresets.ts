@@ -1,6 +1,7 @@
 import { BASE_DIFFUSION, FEED_RANGE, KILL_RANGE, clamp, roundParam } from '../simulation/random';
 import { normalizeHexColor, type PatternPalette } from '../simulation/palette';
 import { isSeedMode } from '../simulation/seedModes';
+import { parseAppearance } from '../simulation/material';
 import { SIMULATION_SCALE_RANGE } from '../simulation/size';
 import { MAX_ZOOM, MIN_ZOOM, maxPolarAngle, type SavedView } from '../simulation/surface';
 import type { ReactionDiffusionParams, SeedMode } from '../simulation/types';
@@ -176,7 +177,8 @@ function parseView(value: unknown): SavedView | null {
     typeof polar !== 'number' || !Number.isFinite(polar) || polar < 0 || polar > maxPolarAngle(mode) ||
     typeof zoom !== 'number' || !Number.isFinite(zoom) || zoom < MIN_ZOOM || zoom > MAX_ZOOM
   ) return null;
-  return { mode, height, autoRotate, azimuth, polar, zoom };
+  const appearance = parseAppearance(value.appearance);
+  return { mode, height, autoRotate, azimuth, polar, zoom, ...(appearance && { appearance }) };
 }
 
 function parseScalePercent(value: unknown): number | null {

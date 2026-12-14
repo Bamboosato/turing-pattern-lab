@@ -24,6 +24,32 @@ function createMemoryStorage(initialValue?: string): Pick<Storage, 'getItem' | '
 }
 
 describe('user presets', () => {
+  it('round trips a custom finish and discards only invalid appearance data', () => {
+    const storage = createMemoryStorage();
+    const appearance = {
+      material: 'Iridescent' as const, roughness: 0, metalness: 100, emission: 43,
+      direction: 360, intensity: 200,
+    };
+    const view = {
+      mode: 'Torus' as const, height: 95, autoRotate: false, azimuth: 1, polar: 1, zoom: 2,
+    };
+    const preset = createUserPreset({
+      name: 'Finish',
+      params: { feed: 0.029, kill: 0.057, diffA: 1, diffB: 0.5 },
+      seedMode: 'center',
+      view: { ...view, appearance },
+    });
+    saveUserPresets([preset], storage);
+    expect(loadUserPresets(storage)[0].view).toEqual({ ...view, appearance });
+    for (const invalid of [
+      { material: 'toString' }, { roughness: -1 }, { metalness: '70' },
+      { emission: 101 }, { direction: 361 }, { intensity: null },
+    ]) {
+      const record = { ...preset, view: { ...view, appearance: { ...appearance, ...invalid } } };
+      expect(parseUserPresets(JSON.stringify([record]))).toEqual([{ ...preset, view }]);
+    }
+  });
+
   it('round trips flat and 3D views without saving drawing or simulation state', () => {
     const storage = createMemoryStorage();
     const base = {

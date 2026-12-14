@@ -12,6 +12,7 @@ import {
 } from './surface';
 import { surfaceVertex, surfaceFragment } from './surfaceShaders';
 import { createSurfaceBrush } from './surfaceBrush';
+import { MATERIALS } from './material';
 
 function geometryFor(mode: SurfaceMode, state: SimulationState) {
   const { u, v } = surfaceSegments(state);
@@ -25,7 +26,7 @@ export function createSurfaceRenderer(canvas: HTMLCanvasElement, onFailure: () =
   if (!context) throw new Error('WebGL 2 unavailable');
 
   const renderer = new WebGLRenderer({ canvas, context });
-  renderer.setClearColor(0x101014);
+  renderer.setClearColor(0x090d11);
   renderer.debug.onShaderError = () => { throw new Error('Surface shader compilation failed'); };
   canvas.addEventListener('webglcontextlost', onFailure);
   const scene = new Scene();
@@ -83,6 +84,12 @@ export function createSurfaceRenderer(canvas: HTMLCanvasElement, onFailure: () =
     sphere: { value: false },
     backgroundColor: { value: new Color() },
     materialColor: { value: new Color() },
+    styleId: { value: 0 },
+    rough: { value: 0 },
+    metal: { value: 0 },
+    emission: { value: 0 },
+    direction: { value: 0 },
+    strength: { value: 0 },
   };
   const material = new ShaderMaterial({
     uniforms, vertexShader: surfaceVertex, fragmentShader: surfaceFragment,
@@ -147,6 +154,13 @@ export function createSurfaceRenderer(canvas: HTMLCanvasElement, onFailure: () =
     uniforms.field.value!.needsUpdate = true;
     uniforms.backgroundColor.value.set(palette.background);
     uniforms.materialColor.value.set(palette.material);
+    const finish = settings.appearance;
+    uniforms.styleId.value = MATERIALS.indexOf(finish.material);
+    uniforms.rough.value = finish.roughness / 100;
+    uniforms.metal.value = finish.metalness / 100;
+    uniforms.emission.value = finish.emission / 100;
+    uniforms.direction.value = finish.direction * Math.PI / 180;
+    uniforms.strength.value = finish.intensity / 100;
     uniforms.relief.value = (height / 100) * (mode === 'Sphere' ? 0.105 : 0.07);
     renderer.render(scene, camera);
   }

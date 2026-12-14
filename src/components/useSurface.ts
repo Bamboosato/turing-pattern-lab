@@ -3,10 +3,11 @@ import type { SavedView, SurfaceCamera, SurfaceSettings } from '../simulation/su
 import type { SurfaceRenderer } from '../simulation/surfaceRenderer';
 import type { PatternPalette } from '../simulation/palette';
 import type { SimulationState } from '../simulation/types';
+import { DEFAULT_APPEARANCE } from '../simulation/material';
 
 export function useSurface(scalePercent: number) {
   const [settings, setSettings] = useState<SurfaceSettings>({
-    mode: '2D', height: 100, autoRotate: false,
+    mode: '2D', height: 100, autoRotate: false, appearance: DEFAULT_APPEARANCE,
   });
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'failed'>('idle');
   const [drawing, setDrawing] = useState(false);
@@ -81,14 +82,14 @@ export function useSurface(scalePercent: number) {
     const { mode, height, autoRotate } = settings;
     if (mode === '2D') return { mode };
     const camera = pendingCamera.current ?? renderer.current?.getCamera();
-    return camera && { mode, height, autoRotate, ...camera };
+    return camera && { mode, height, autoRotate, appearance: settings.appearance, ...camera };
   }
 
   function restoreView(view: SavedView) {
     if (view.mode === '2D') return select('2D');
     setDrawing(false);
     const { mode, height, autoRotate, azimuth, polar, zoom } = view;
-    changeView({ mode, height, autoRotate }, { azimuth, polar, zoom });
+    changeView({ mode, height, autoRotate, appearance: view.appearance ?? DEFAULT_APPEARANCE }, { azimuth, polar, zoom });
   }
 
   return {

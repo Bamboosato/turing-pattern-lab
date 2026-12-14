@@ -184,7 +184,7 @@ Randomやスライダー調整後の現在設定を、ユーザーが再利用�
 ### 要件
 
 - 現在のFeed / Kill / Diffusion A・B / Seed / 背景色・物質色 / Scaleと表示方式を保存する
-- 3Dは形状、Height、自動回転、カメラの方位角・極角と倍率を保存する。復元時はRotateで開始する
+- 3Dは形状、Height、自動回転、カメラの方位角・極角と倍率、材質・仕上げ・照明を保存する。復元時はRotateで開始する。材質設定がない、または不正な3DプリセットにはStandardと既定の照明を補う
 - プリセット選択では従来どおり初期化する。選択中の保存済みプリセットのRestore viewは、模様を維持したまま表示設定だけを戻す
 - 表示設定がない旧プリセット、表示設定だけが不正なデータ、内蔵プリセットは現在の表示を維持する
 - 保存名をユーザーが指定できる
@@ -223,7 +223,7 @@ Randomやスライダー調整後の現在設定を、ユーザーが再利用�
 ### 要件
 
 - スマートフォン幅または粗いポインター環境でのみ操作を表示する
-- 表示条件は `(max-width: 820px), (pointer: coarse)` かつDeviceMotionEvent対応とする
+- 表示条件は `(max-width: 820px), (pointer: coarse)`。DeviceMotionEvent非対応時はUnavailableと表示する
 - ユーザー操作後にモーションセンサーの使用を開始する
 - センサー未対応または許可拒否時は通常のCanvas操作を維持する
 - Canvas要素自体はCSS transformで揺らさない
@@ -254,7 +254,7 @@ Canvas内の背景色と物質色をユーザーが選択できるようにし�
 
 ### 要件
 
-- 表示条件は `(max-width: 820px), (pointer: coarse)` かつAudioContext・getUserMedia対応とする
+- 表示条件は `(max-width: 820px), (pointer: coarse)`。AudioContext・getUserMedia非対応時はUnavailableと表示する
 - Enable Audio操作でマイク権限を要求し、Stop Audioでマイクトラック、解析ノード、AudioContext、サンプリング用アニメーションフレームを解放する
 - 状態表示はReady / Active / Blocked / Stoppedとし、開始失敗や権限拒否時も通常シミュレーションを使用できる
 - 音量と帯域別エネルギーにより内部状態を変化させ、中音域は計算に渡すFeed / Killを一時変調する。スライダーの設定値は変更しない
@@ -313,6 +313,12 @@ Start Camera / Stop Cameraから任意で顔入力を開始・停止する。手
 - 3Dの読み込み失敗、WebGL 2非対応、コンテキスト喪失時は2Dに復帰し、状態を表示する
 - 描画バッファは端末のピクセル比を最大2、長辺を最大1440pxとし、立体の分割数は各方向最大256。計算格子の解像度には影響しない
 
+## F-17 材質と照明（Phase 3-A.5）
+
+- 初期表示はZebra・2D。3Dの初期材質はStandard。Matte、Ceramic、Metal、Glass、Rubber、Stone、Neon、Iridescentと合わせて9種。Glassは疑似反射で、透過・屈折は行わない
+- 材質選択で粗さ・金属感・発光（各0〜100%）を選択材質の初期値に戻す。高さ・2色・照明・視点・計算状態は維持する。光の向きは0〜360°、強さは0〜200%。仕上げと照明は個別にリセットできる
+- 2DのSurfaceは色のみ。3Dに戻すと材質・照明を再利用する。材質は既存の3D描画で計算し、外部画像を取得しない。停止中の変更も描画とPNGに反映する
+
 ## 5. 画面構成
 
 ## 5.1 ホーム画面
@@ -321,32 +327,32 @@ Start Camera / Stop Cameraから任意で顔入力を開始・停止する。手
 
 - ヘッダー
   - アプリ名
-  - 短い説明文
+  - Save preset、Save PNG
 - メイン領域
   - Canvas描画エリア
-  - 表示切替、3D時のRotate / Draw・高さ・自動回転・視点リセット
-  - Pause/Resume、Fullscreen（表示中はExit）、Save PNG
-- 操作パネル
+  - 上部に表示切替、Fullscreen（表示中はExit）
+  - 下部にPause/Resume、3D時のRotate / Draw・自動回転・視点リセット
+- Pattern
   - Randomボタン
   - Restartボタン
   - プリセット選択
-  - Save Preset、表示設定がある場合はRestore view
+  - 保存済みの表示設定がある場合はRestore view
   - Delete Presetボタン
   - Feedスライダー
   - Killスライダー
   - Scaleスライダー
   - Seed選択
-  - 背景色／物質色選択
-  - Reset Colorsボタン
+  - How patterns formの解説、版番号
+- Surface
+  - Base／Patternの色とReset colors
+  - 3D時は材質一覧とHeight。Adjust surfaceで高さ・色・仕上げ・照明の調整に移動
+- Sensors
+  - タブ切替中も入力を維持し、起動中・有効な入力の数を表示する。Turn all offで許可待ちを含めて一括停止でき、全画面でもStop sensorsで停止できる
   - Phone motionボタン（対応スマートフォンのみ）
   - Phone motion感度スライダー（対応スマートフォンのみ）
   - Audio noiseボタン（対応スマートフォンのみ）
   - Audio noise感度スライダー（対応スマートフォンのみ）
   - Eye interactionパネル、Start Camera / Stop Camera、Gaze / Eyes / 状態・エラー表示
-- 解説エリア
-  - チューリング・パターンの短い説明
-- フッター
-  - 通常画面のみ `© 2026 Bamboosato  v1.0.0` を中央表示
 
 フッターの版番号は現状固定文字列であり、`package.json` の `0.1.0` と自動連携していない。
 
@@ -361,9 +367,9 @@ Start Camera / Stop Cameraから任意で顔入力を開始・停止する。手
 
 - Canvasを上部に表示
 - 操作パネルを下部に縦並びで配置
-- 幅820px以下で1列配置へ切り替え、表示切替と主要操作はCanvas直下にまとめる
+- 縦向きで幅820px以下は1列、横長では左右配置を使う。設定部分を独立してスクロールできる
 - 対応ブラウザではPhone motion / Audio noise操作を表示する
-- Canvasビューでは端末上部のノッチやステータス表示の背面まで描画を広げる
+- Canvasビューでは操作ボタンを端末の安全領域に収める
 
 ## 6. 非機能要件
 
@@ -473,7 +479,7 @@ Start Camera / Stop Cameraから任意で顔入力を開始・停止する。手
 - PC / スマートフォン向けレスポンシブUI
 - Native Fullscreenと非対応・拒否時のCanvasビューフォールバック
 - safe area外まで広がるスマートフォン向けCanvasビュー
-- 通常画面のみのフッター表示
+- Patternパネル末尾のフッター表示
 - プリセット活動性・ランダム・保存データ・サイズ・色・描画値・ブラシ・モーション・音声・顔判定の単体テスト
 
 ## 8.2 検証範囲と観点
@@ -513,6 +519,13 @@ E2Eは修正範囲とリスクに応じて未実施／対象ケース／クロ�
 - Windows ChromeとPixel 10a Chromeで、Pause中に3形状へ描き込み、2Dに戻して濃度に対応する画素の変化を確認。背景、リングの穴、Rotateでは模様が変化しないことも確認
 - Windows Chromeで320～1440pxの配置、スマホ幅の全画面描画、Draw中の自動回転停止と再開、回転角の境界をまたぐ保存を確認。固定Seed・一時停止・自動回転オフで、保存前・Restore view後・再読み込みと再選択後の3D PNGが一致した
 - iOSと長時間の連続描画、センサー併用時の負荷は未確認
+
+## 8.6 Phase 3-A.5の検証（2026-12-14）
+
+- TypeScript・Viteビルド成功。Vitest 13ファイル・74件成功。旧形式と材質設定の破損を含むプリセットの保存・復元を確認
+- Windows Chromeで320〜1440pxの配置、タッチ描画、全画面とアプリ内表示、WebGLコンテキスト喪失後の2D復帰を確認。2D起動時は3Dモジュールを取得しない
+- 一時停止中に9材質のPNGがそれぞれ異なること、詳細調整後に2Dへ戻した画像が変わらないこと、保存・Restore view・再読み込み後の復元で同じ3D PNGを得られることを確認
+- カメラ・マイクの開始待ちを模擬し、一括停止後に返る両方のトラックが停止することを確認。スマホ実機、実センサー、iOS、長時間の性能は今回の確認に含めていない
 
 ## 9. 開発上の優先順位
 
