@@ -2,6 +2,7 @@ import { BASE_DIFFUSION, FEED_RANGE, KILL_RANGE, clamp, roundParam } from '../si
 import { normalizeHexColor, type PatternPalette } from '../simulation/palette';
 import { isSeedMode } from '../simulation/seedModes';
 import { SIMULATION_SCALE_RANGE } from '../simulation/size';
+import { MAX_ZOOM, MIN_ZOOM, maxPolarAngle, type SavedView } from '../simulation/surface';
 import type { ReactionDiffusionParams, SeedMode } from '../simulation/types';
 import type { PatternPreset } from './presets';
 
@@ -12,12 +13,14 @@ const MAX_USER_PRESETS = 30;
 
 export type UserPreset = PatternPreset & {
   createdAt: number;
+  view?: SavedView;
   palette?: PatternPalette;
   scalePercent?: number;
 };
 
 type UserPresetInput = {
   name: string;
+  view?: SavedView;
   params: ReactionDiffusionParams;
   seedMode: SeedMode;
   palette?: PatternPalette;
@@ -38,6 +41,7 @@ export function getDefaultUserPresetName(count: number): string {
 
 export function createUserPreset({
   name,
+  view,
   params,
   seedMode,
   palette,
@@ -49,6 +53,7 @@ export function createUserPreset({
   const normalizedParams = normalizeParams(params);
   const normalizedPalette = palette ? normalizePalette(palette) : null;
   const normalizedScalePercent = parseScalePercent(scalePercent);
+  const normalizedView = parseView(view);
 
   return {
     id: `${USER_PRESET_ID_PREFIX}${createdAt.toString(36)}-${Math.floor(random() * 1_000_000).toString(36)}`,
@@ -57,6 +62,7 @@ export function createUserPreset({
     params: normalizedParams,
     seedMode,
     createdAt,
+    ...(normalizedView ? { view: normalizedView } : {}),
     ...(normalizedPalette ? { palette: normalizedPalette } : {}),
     ...(normalizedScalePercent ? { scalePercent: normalizedScalePercent } : {}),
   };
@@ -140,6 +146,7 @@ function parseUserPreset(value: unknown): UserPreset | null {
 
   const palette = parsePalette(value.palette);
   const scalePercent = parseScalePercent(value.scalePercent);
+  const view = parseView(value.view);
 
   return {
     id: value.id,
@@ -151,9 +158,25 @@ function parseUserPreset(value: unknown): UserPreset | null {
     params,
     seedMode: value.seedMode,
     createdAt: value.createdAt,
+    ...(view ? { view } : {}),
     ...(palette ? { palette } : {}),
     ...(scalePercent ? { scalePercent } : {}),
   };
+}
+
+function parseView(value: unknown): SavedView | null {
+  if (!isRecord(value)) return null;
+  const { mode, height, autoRotate, azimuth, polar, zoom } = value;
+  if (mode === '2D') return { mode };
+  if (mode !== 'Terrain' && mode !== 'Sphere' && mode !== 'Torus') return null;
+  if (
+    typeof height !== 'number' || height < 0 || height > 200 || height % 5 !== 0 ||
+    typeof autoRotate !== 'boolean' ||
+    typeof azimuth !== 'number' || !Number.isFinite(azimuth) || Math.abs(azimuth) > Math.PI ||
+    typeof polar !== 'number' || !Number.isFinite(polar) || polar < 0 || polar > maxPolarAngle(mode) ||
+    typeof zoom !== 'number' || !Number.isFinite(zoom) || zoom < MIN_ZOOM || zoom > MAX_ZOOM
+  ) return null;
+  return { mode, height, autoRotate, azimuth, polar, zoom };
 }
 
 function parseScalePercent(value: unknown): number | null {

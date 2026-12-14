@@ -1,6 +1,22 @@
 import type { useSurface } from './useSurface';
 
-export function SurfaceControls({ surface }: { surface: ReturnType<typeof useSurface> }) {
+type Props = { surface: ReturnType<typeof useSurface> };
+
+export function SurfaceTools({ surface }: Props) {
+  const { drawing, setDrawing, status } = surface;
+  return (
+    <div className="surface-tools" role="group" aria-label="3D interaction">
+      <button type="button" disabled={status !== 'ready'} aria-pressed={!drawing} onClick={() => setDrawing(false)}>
+        Rotate
+      </button>
+      <button type="button" disabled={status !== 'ready'} aria-pressed={drawing} onClick={() => setDrawing(true)}>
+        Draw
+      </button>
+    </div>
+  );
+}
+
+export function SurfaceControls({ surface }: Props) {
   const { active, status, settings, select, setSettings, renderer } = surface;
   return (
     <>
@@ -18,6 +34,7 @@ export function SurfaceControls({ surface }: { surface: ReturnType<typeof useSur
       </div>
       {active && (
         <div className="surface-controls">
+          <SurfaceTools surface={surface} />
           <label className="field range-field">
             <span>Height <strong>{settings.height}%</strong></span>
             <input
@@ -35,6 +52,7 @@ export function SurfaceControls({ surface }: { surface: ReturnType<typeof useSur
             <input
               type="checkbox"
               checked={settings.autoRotate}
+              disabled={surface.drawing}
               onChange={event => setSettings({ ...settings, autoRotate: event.target.checked })}
             />
             Auto rotate
@@ -47,7 +65,8 @@ export function SurfaceControls({ surface }: { surface: ReturnType<typeof useSur
       <p className="view-hint" role="status">
         {status === 'failed' ? '3D unavailable. Back in 2D. Check WebGL 2 or reload to retry.'
           : status === 'loading' ? 'Loading 3D…'
-          : active ? 'Drag to rotate · Pinch or scroll to zoom · Draw in 2D'
+          : surface.drawing ? 'Tap or drag on the surface · Rotation paused'
+          : active ? 'Drag to rotate · Pinch or scroll to zoom'
           : 'Tap or drag to draw on the pattern'}
       </p>
     </>

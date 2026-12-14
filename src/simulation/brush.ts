@@ -3,6 +3,8 @@ import type { SimulationState } from './types';
 export type BrushOptions = {
   radius: number;
   strength: number;
+  wrapX?: boolean;
+  wrapY?: boolean;
 };
 
 export function injectActivator(
@@ -19,10 +21,10 @@ export function injectActivator(
   }
 
   const { width, height, a, b } = state;
-  const minX = Math.max(0, Math.floor(centerX - radius));
-  const maxX = Math.min(width - 1, Math.ceil(centerX + radius));
-  const minY = Math.max(0, Math.floor(centerY - radius));
-  const maxY = Math.min(height - 1, Math.ceil(centerY + radius));
+  const minX = Math.max(options.wrapX ? -width : 0, Math.floor(centerX - radius));
+  const maxX = Math.min((options.wrapX ? 2 : 1) * width - 1, Math.ceil(centerX + radius));
+  const minY = Math.max(options.wrapY ? -height : 0, Math.floor(centerY - radius));
+  const maxY = Math.min((options.wrapY ? 2 : 1) * height - 1, Math.ceil(centerY + radius));
   const radiusSquared = radius * radius;
   let affectedCells = 0;
 
@@ -33,7 +35,9 @@ export function injectActivator(
       const distanceSquared = dx * dx + dy * dy;
 
       if (distanceSquared <= radiusSquared) {
-        const index = y * width + x;
+        const row = options.wrapY ? (y + height) % height : y;
+        const column = options.wrapX ? (x + width) % width : x;
+        const index = row * width + column;
         const falloff = 1 - distanceSquared / radiusSquared;
         const amount = strength * falloff;
 

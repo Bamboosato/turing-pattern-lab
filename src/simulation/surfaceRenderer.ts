@@ -7,10 +7,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { PatternPalette } from './palette';
 import type { SimulationState } from './types';
 import {
-  surfaceSegments, surfaceViewport, writeSurfaceField,
-  type SurfaceMode, type SurfaceSettings,
+  MAX_ZOOM, MIN_ZOOM, maxPolarAngle, surfaceSegments, surfaceViewport, writeSurfaceField,
+  type SurfaceMode, type SurfaceSettings, type SurfaceCamera,
 } from './surface';
 import { surfaceVertex, surfaceFragment } from './surfaceShaders';
+import { createSurfaceBrush } from './surfaceBrush';
 
 function geometryFor(mode: SurfaceMode, state: SimulationState) {
   const { u, v } = surfaceSegments(state);
@@ -32,12 +33,12 @@ export function createSurfaceRenderer(canvas: HTMLCanvasElement, onFailure: () =
   camera.position.set(2.1, 3.8, 4.4);
   const controls = new OrbitControls(camera, canvas);
   controls.enablePan = false;
-  controls.minZoom = 0.6;
-  controls.maxZoom = 4;
+  controls.minZoom = MIN_ZOOM;
+  controls.maxZoom = MAX_ZOOM;
   controls.saveState();
 
   function keyDown(event: KeyboardEvent) {
-    if (event.altKey || event.metaKey || event.ctrlKey) return;
+    if (!controls.enabled || event.altKey || event.metaKey || event.ctrlKey) return;
     switch (event.key) {
       case 'ArrowLeft': controls.rotateLeft(0.12); break;
       case 'ArrowRight': controls.rotateLeft(-0.12); break;
@@ -53,11 +54,17 @@ export function createSurfaceRenderer(canvas: HTMLCanvasElement, onFailure: () =
   }
   canvas.addEventListener('keydown', keyDown);
 
+  let brush: ReturnType<typeof createSurfaceBrush> | undefined;
+
   function resize() {
     if (!canvas.clientWidth || !canvas.clientHeight) return;
     const { width, height, halfWidth, halfHeight } =
       surfaceViewport(canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio);
-    renderer.setSize(width, height, false);
+    if (canvas.width !== width || canvas.height !== height) {
+      brush?.dispose();
+      brush = undefined;
+      renderer.setSize(width, height, false);
+    }
     camera.left = -halfWidth;
     camera.right = halfWidth;
     camera.top = halfHeight;
@@ -82,12 +89,22 @@ export function createSurfaceRenderer(canvas: HTMLCanvasElement, onFailure: () =
   });
   let mesh: Mesh | undefined;
   let currentMode: SurfaceMode | undefined;
+  let currentState: SimulationState | undefined;
   let previousTime = 0;
   let pixels = new Uint8Array(0);
 
-  function draw(state: SimulationState, palette: PatternPalette, settings: SurfaceSettings, time: number) {
-    const { mode, height, autoRotate } = settings;
+  function draw(
+    state: SimulationState, palette: PatternPalette,
+    settings: SurfaceSettings & { drawing: boolean; scalePercent: number },
+    time: number, restore: SurfaceCamera | null,
+  ) {
+    const { mode, height, autoRotate, drawing, scalePercent } = settings;
     if (mode === '2D') return;
+    if (!drawing || currentMode !== mode || currentState !== state || restore) {
+      brush?.dispose();
+      brush = undefined;
+    }
+    currentState = state;
     const field = uniforms.field.value;
     if (currentMode !== mode || field?.image.width !== state.width || field.image.height !== state.height) {
       if (mesh) {
@@ -107,23 +124,43 @@ export function createSurfaceRenderer(canvas: HTMLCanvasElement, onFailure: () =
       if (mode === 'Sphere') mesh.rotation.y = -Math.PI / 2;
       else mesh.rotation.x = -Math.PI / 2;
       scene.add(mesh);
-      controls.maxPolarAngle = mode === 'Terrain' ? Math.PI * 0.485 : Math.PI;
+      controls.maxPolarAngle = maxPolarAngle(mode);
       currentMode = mode;
     }
 
+    if (restore) {
+      camera.position.setFromSphericalCoords(camera.position.length(), restore.polar, restore.azimuth);
+      camera.zoom = restore.zoom;
+      camera.updateProjectionMatrix();
+    }
+    controls.enabled = !drawing;
+    controls.autoRotate = autoRotate && !drawing;
+    controls.update(restore ? 0 : Math.min(0.1, (time - previousTime) / 1000));
+    previousTime = time;
+
+    // 前回画面に出した凹凸に描き込み、更新した濃度をこのフレームで表示する。
+    if (drawing) {
+      brush ??= createSurfaceBrush(renderer, scene, camera, material);
+      brush.paint(state, mode, scalePercent);
+    }
     writeSurfaceField(state.b, pixels);
     uniforms.field.value!.needsUpdate = true;
     uniforms.backgroundColor.value.set(palette.background);
     uniforms.materialColor.value.set(palette.material);
     uniforms.relief.value = (height / 100) * (mode === 'Sphere' ? 0.105 : 0.07);
-    controls.autoRotate = autoRotate;
-    controls.update(Math.min(0.1, (time - previousTime) / 1000));
-    previousTime = time;
     renderer.render(scene, camera);
   }
 
   return {
     draw,
+    getCamera(): SurfaceCamera {
+      return {
+        // 自動回転で±πをまたぐフレームでも保存可能な範囲に収める。
+        azimuth: Math.atan2(camera.position.x, camera.position.z),
+        polar: controls.getPolarAngle(),
+        zoom: camera.zoom,
+      };
+    },
     reset: () => controls.reset(),
     capture() {
       // WebGLの描画バッファが消去される前に同じ視点で書き出す。
@@ -131,6 +168,7 @@ export function createSurfaceRenderer(canvas: HTMLCanvasElement, onFailure: () =
       return canvas.toDataURL('image/png');
     },
     dispose() {
+      brush?.dispose();
       observer.disconnect();
       canvas.removeEventListener('keydown', keyDown);
       canvas.removeEventListener('webglcontextlost', onFailure);
