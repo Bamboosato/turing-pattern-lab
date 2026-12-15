@@ -1003,22 +1003,42 @@ main.expanded {
   margin-top: 4px;
   text-transform: capitalize;
 }
-.motion-control .slider,
-.face-interaction-panel > * {
+.motion-control .slider {
   grid-column: 1/-1;
 }
-.face-interaction-panel .motion-control__label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.camera-heading {
+  justify-content: flex-start;
+  min-height: 44px;
 }
-.face-interaction-panel__actions {
-  display: flex;
-  gap: 6px;
+.camera-heading button {
+  margin-left: auto;
 }
-.face-interaction-panel__actions button {
+.camera [role='status'] {
+  font: 13px monospace;
+  color: var(--accent);
+}
+.camera .seg {
+  margin: 0 0 12px;
+}
+.camera .seg button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: #417a71;
+}
+.camera .seg button {
+  min-height: 44px;
+  padding-inline: 6px;
   flex: 1;
-  padding-inline: 5px;
+}
+.camera .seg button:first-child {
+  flex: 0.5;
+}
+.camera [role='alert'] {
+  color: #ffa99c;
+}
+.camera p,
+.sensor-note {
+  margin-block: 8px;
+  font-size: 13px;
 }
 footer {
   font-size: 12px;

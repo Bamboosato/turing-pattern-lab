@@ -7,6 +7,8 @@ uniform vec2 cell;
 uniform float relief;
 uniform bool ring;
 uniform bool sphere;
+varying vec2 mirrorPlane;
+varying vec2 planeNormal;
 varying vec3 surfaceNormal;
 varying vec2 fieldUv;
 
@@ -41,6 +43,9 @@ void main() {
   slope /= span;
   surfaceNormal = normalMatrix * normalize(normal - tangent * slope.x - bitangent * slope.y);
   vec3 point = position + normal * displacement(fieldUv);
+  // 平面では正射影の反射方向だけだと一色になるため、視点から見た座標も使う。
+  mirrorPlane = (modelViewMatrix * vec4(point, 1.0)).xy;
+  planeNormal = (normalMatrix * normal).xy;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(point, 1.0);
 }
 `;
@@ -51,6 +56,12 @@ uniform vec3 backgroundColor;
 uniform vec3 materialColor;
 uniform int styleId;
 uniform float rough, metal, emission, direction, strength;
+uniform sampler2D reflectionMap;
+uniform vec2 reflectionScale;
+uniform float reflectionStrength, reflectionBlur;
+uniform bool ring, sphere;
+varying vec2 mirrorPlane;
+varying vec2 planeNormal;
 varying vec3 surfaceNormal;
 varying vec2 fieldUv;
 
@@ -107,6 +118,18 @@ void main() {
     shine += studio * (metal * (pigment + 0.15) * 1.74 + glass);
   }
   lit += strength * (shine * (1.0 - rough) + edge * rim);
+  if (reflectionStrength > 0.0) {
+    // 曲面では法線による球面マッピング、Terrainでは平面の位置に起伏を加える。
+    vec2 offset = (ring || sphere)
+      ? n.xy * 0.46 + mirrorPlane * 0.04
+      : mirrorPlane * 0.52 + (n.xy - planeNormal) * 0.33;
+    vec2 uv = clamp(offset, -0.5, 0.5) * reflectionScale + 0.5;
+    float softness = reflectionBlur + (1.0 - reflectionBlur) * rough * rough * 0.65;
+    vec3 live = sRGBTransferEOTF(textureLod(reflectionMap, uv, 6.0 * softness)).rgb;
+    float visibility = mix(0.52, 1.0, max(metal, glass)) * (1.0 - 0.82 * rough);
+    vec3 tint = mix(vec3(1.0), pigment, metal * 0.26);
+    lit = mix(lit, live * tint, reflectionStrength * visibility);
+  }
   lit += emission * (pigment * 0.88 + materialColor * b * b * 0.62);
   gl_FragColor = vec4(max(vec3(0.0), lit), 1.0);
   #include <colorspace_fragment>

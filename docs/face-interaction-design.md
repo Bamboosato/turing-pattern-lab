@@ -1,6 +1,6 @@
 # 顔・視線・瞬きインタラクション設計
 
-2026-10-06時点の実装に合わせた設計記録。実装済みの挙動と残っている設計課題を分けて記載する。
+2026-12-15時点の実装に合わせた設計記録。実装済みの挙動と残っている設計課題を分けて記載する。
 
 ## 1. 目的と前提
 
@@ -14,12 +14,12 @@ MediaPipe Tasks Vision の Face Landmarker をブラウザ内で実行し、カ�
 
 | 責務 | 実装ファイル | 内容 |
 | --- | --- | --- |
-| カメラ・推論・表示 | `src/components/FaceInteractionPanel.tsx` | getUserMedia、モデル初期化、検出ループ、開始・停止・エラー表示 |
+| カメラ・推論・表示 | `src/components/CameraPanel.tsx`、`src/components/eyeTracker.ts` | getUserMedia、モデル初期化、検出ループ、開始・停止・エラー表示 |
 | 判定ロジック | `src/simulation/faceInteraction.ts` | 虹彩正規化、顔行列変換、自動基準値、5方向判定、閉眼イベント |
 | ReactとCanvasの橋渡し | `src/App.tsx` | 閉眼フラグと刺激をrefへ格納、イベントに応じた強度設定 |
 | 刺激・時間発展 | `src/components/SimulationCanvas.tsx` | refの刺激を消費し、`injectActivator`で適用、閉眼時の計算ステップ停止 |
 
-当初案の`camera/FaceInteractionController` / `camera/FaceLandmarkerRunner`への分割は実施していない。MediaStream、Face Landmarker、アニメーションフレーム、判定状態はrefで保持するが、GazeとEyesの表示には検出ループからReact stateを更新する。Canvasの計算ループ自体はReactの再レンダーに依存しない。
+CameraPanelが映像の開始・停止を管理する。2DのEye interactionでのみeyeTrackerがMediaPipeを遅延ロードし、セッション単位で検出ループと判定状態を保持する。3DのReflectionは同じカメラ操作欄から映像をThree.jsに渡す。顔検出は行わない。
 
 ## 3. モデル・実行設定
 
@@ -74,7 +74,7 @@ WASM: https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/wasm
 type GazeDirection = 'up' | 'down' | 'left' | 'right' | 'center' | 'unknown';
 ```
 
-`normalizeGazeDirection`はunknownを刺激位置選択時にcenterへ変換する。顔未検出時は検出フラグと信頼度を更新し、方向・基準値を保持する。以前の設計案にあった「300ms保持後にunknown」は未実装で、パネルのGaze / Eyes表示と閉眼フラグも顔消失時には更新されない。
+`normalizeGazeDirection`はunknownを刺激位置選択時にcenterへ変換する。顔未検出時は検出フラグと信頼度を更新し、方向・基準値を保持する。パネルは顔未検出時にGazeをunknown、Eyesを未検出表示にし、閉眼停止を解除する。
 
 刺激位置は次の正規化座標を使う。
 
@@ -140,41 +140,15 @@ const effectivePaused = userPaused || eyeClosed;
 
 ## 7. カメラ状態とUI
 
-```ts
-type Status =
-  | 'idle'
-  | 'starting'
-  | 'active'
-  | 'error';
-```
+SensorsのCameraからOFFとEye interaction（2D）またはReflection（3D）を選ぶ。初期状態はOFF。カメラ入力が使えない環境ではUnavailableを表示する。許可待ちを含むstarting中とactive中はOFFで停止できる。権限拒否、モデル初期化失敗、推論の例外、トラックの切断では停止してエラーを表示する。
 
-開始は必ずStart Camera操作から行う。starting / active中は開始ボタンが無効、Stop Cameraはactive中のみ有効となる。Eye interactionの状態、Gaze、Eyes（OPEN / CLOSEDと経過ms / BLINK / LONG CLOSE）を表示する。
-
-開始時のNotAllowedErrorは`Camera permission was denied.`、その他の失敗は`Camera or face model initialization failed.`をalert表示する。未対応環境の事前専用表示はなく、開始時の一般エラーとして扱う。
-
-正常な停止とReactのcleanupでは次を実行する。開始処理の例外でも同じ停止処理を使い、その後errorへ移る。開始中の解除に関する競合は次節の課題に含める。
-
-1. 検出用 `requestAnimationFrame` をキャンセル
-2. `video.srcObject` を解除
-3. 全 `MediaStreamTrack.stop()` を呼び出す
-4. Face Landmarker を close 可能なら解放
-5. 表示状態を `idle` へ戻す
+- 同じ次元の表示切替や設定タブの切替ではセッションを維持する。2Dと3Dの相互切替、一括停止、ページ非表示、pagehideでは停止する
+- 開始ごとにAbortControllerを作り、停止で映像・推論フレーム・モデルを解放する。停止後に取得が完了した映像やモデルも破棄する
+- 停止時は閉眼による計算停止と未適用の視線刺激を解除し、ユーザーのPause設定には触れない
 
 ## 8. 残っている設計課題
 
-次の項目はコード比較で確認した未実装事項・未検証リスクであり、実装済みの保証として扱わない。カメラを開始せずに既存シミュレーションを操作することは可能だが、開始後の停止・顔消失には以下の課題が残る。
-
-| 優先度 | 課題 | 影響・確認する条件 |
-| --- | --- | --- |
-| 重大 | `visibilitychange` / `pagehide`でのカメラ停止 | Audio noiseと異なり明示的なバックグラウンド停止がない。カメラリソース解放の確認が必要 |
-| 重大 | カメラ停止・顔消失時の閉眼フラグ解除 | CLOSEDのまま停止・顔消失するとAppの閉眼停止が残る経路がある。再開・再読み込みの状態遷移を確認する |
-| 重大 | 開始処理のキャンセル・世代管理 | getUserMedia / モデル初期化中の解除後に処理が完了する競合を防ぐ仕組みがない。取得済み・後から取得されたリソースを区別して解放する設計が必要 |
-| 重大 | 検出ループ例外の処理 | `detectForVideo`の実行時例外に対する停止・エラー表示経路がない |
-| 軽微 | 顔消失タイムアウトと表示更新 | 保持した方向・Eyes表示が古いまま残る。300ms後unknownという当初案は未実装 |
-| 軽微 | 再開始時の時間・表示リセット | `lastTimeRef`、Gaze、Eyes、Appの閉眼フラグは開始・停止時に初期化されない。閉眼時間に停止区間が含まれる可能性を確認する |
-| 軽微 | 推論・外部配信のフォールバック | ローカルモデル、CPU delegateへの再試行、未対応専用表示がない |
-
-閉眼状態が停止後に残る場合は、現在の実装では再読み込みで初期状態に戻る。顔消失からの再検出でも開眼入力を取得すれば解除されるが、単体テストだけでライフサイクル全体を保証しない。今回の文書整合ではアプリのコード変更は行っていない。
+実カメラでの顔の見失いやすさ、再検出時の基準値、権限とデバイス切替の挙動は端末別の確認が必要。推論モデルのローカル配布とGPU初期化失敗時のCPU再試行は未実装。
 
 ## 9. テスト設計と実施範囲
 

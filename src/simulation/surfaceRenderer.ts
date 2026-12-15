@@ -1,7 +1,7 @@
 import {
   Color, DataTexture, LinearFilter, Mesh, OrthographicCamera, PlaneGeometry,
   RedFormat, RepeatWrapping, Scene, ShaderMaterial, SphereGeometry, TorusGeometry,
-  Vector2, WebGLRenderer,
+  LinearMipmapLinearFilter, Vector2, VideoTexture, WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { PatternPalette } from './palette';
@@ -90,6 +90,10 @@ export function createSurfaceRenderer(canvas: HTMLCanvasElement, onFailure: () =
     emission: { value: 0 },
     direction: { value: 0 },
     strength: { value: 0 },
+    reflectionMap: { value: null as VideoTexture | null },
+    reflectionScale: { value: new Vector2() },
+    reflectionStrength: { value: 0 },
+    reflectionBlur: { value: 0 },
   };
   const material = new ShaderMaterial({
     uniforms, vertexShader: surfaceVertex, fragmentShader: surfaceFragment,
@@ -99,6 +103,31 @@ export function createSurfaceRenderer(canvas: HTMLCanvasElement, onFailure: () =
   let currentState: SimulationState | undefined;
   let previousTime = 0;
   let pixels = new Uint8Array(0);
+
+  function setReflection(video: HTMLVideoElement | null, strength = 0, blur = 0, mirror = true) {
+    const map = uniforms.reflectionMap;
+    if (map.value?.image !== video) {
+      map.value?.dispose();
+      map.value = null;
+      if (video) {
+        // ぼかしは映像フレームの縮小段階を補間し、描画パスを増やさない。
+        const texture = new VideoTexture(video);
+        texture.generateMipmaps = true;
+        texture.minFilter = LinearMipmapLinearFilter;
+        // play() 直後のフレームも、次の映像更新を待たずに描画する。
+        texture.needsUpdate = true;
+        map.value = texture;
+      }
+    }
+    uniforms.reflectionStrength.value = video ? strength / 100 : 0;
+    uniforms.reflectionBlur.value = blur / 100;
+    if (video) {
+      const aspect = video.videoWidth / video.videoHeight;
+      uniforms.reflectionScale.value.set(
+        (mirror ? -1 : 1) * Math.min(1, 1 / aspect), Math.min(1, aspect),
+      );
+    }
+  }
 
   function draw(
     state: SimulationState, palette: PatternPalette,
@@ -167,6 +196,7 @@ export function createSurfaceRenderer(canvas: HTMLCanvasElement, onFailure: () =
 
   return {
     draw,
+    setReflection,
     getCamera(): SurfaceCamera {
       return {
         // 自動回転で±πをまたぐフレームでも保存可能な範囲に収める。
@@ -177,11 +207,20 @@ export function createSurfaceRenderer(canvas: HTMLCanvasElement, onFailure: () =
     },
     reset: () => controls.reset(),
     capture() {
-      // WebGLの描画バッファが消去される前に同じ視点で書き出す。
-      renderer.render(scene, camera);
-      return canvas.toDataURL('image/png');
+      // PNGにはカメラ映像を含めない。保存失敗時も画面の設定を戻す。
+      const reflection = uniforms.reflectionStrength;
+      const previous = reflection.value;
+      try {
+        reflection.value = 0;
+        renderer.render(scene, camera);
+        return canvas.toDataURL('image/png');
+      } finally {
+        reflection.value = previous;
+        if (previous > 0) renderer.render(scene, camera);
+      }
     },
     dispose() {
+      setReflection(null);
       brush?.dispose();
       observer.disconnect();
       canvas.removeEventListener('keydown', keyDown);
