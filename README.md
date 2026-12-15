@@ -40,15 +40,16 @@ The viewer stays above the scrolling controls on portrait phones and beside them
 
 ## Optional Sensor Inputs
 
-Inputs stay enabled across settings panels. The Sensors badge counts active and starting inputs. Use Turn all off to stop them together, including pending requests. In fullscreen use Stop sensors.
+Inputs stay enabled across settings panels. The camera starts **OFF**. Switching between 2D and 3D (including preset restores) stops it. Moving between Terrain, Torus and Sphere keeps Reflection running. Hiding the page turns the camera off. Returning to the page never starts it automatically. The Sensors badge counts active and starting inputs. Use Turn all off to stop them together, including pending requests. In fullscreen use Stop sensors.
 
 - **Phone motion:** Enable Shake / Stop Shake toggles disturbance from device motion. Sensitivity is 50%–200% in steps of 10%, initially 100%.
 - **Audio noise:** Enable Audio / Stop Audio uses microphone volume and low/mid/high frequency energy to disturb the simulation. Mid-band energy temporarily modulates simulation parameters without changing the Feed/Kill controls. Sensitivity is 50%–200% in steps of 10%, initially 100%. Going to the background stops the microphone; enable it again manually after returning.
-- **Eye interaction:** Start Camera / Stop Camera enables MediaPipe Face Landmarker for one face. Head direction and eye-local iris movement are combined into five directions with an automatic baseline. Reopening after a blink injects a stimulus in that direction; reopening after at least 1200ms of eye closure injects a stronger stimulus. Closed eyes stop reaction-diffusion steps independently of the Pause button.
+- **Camera in 2D — OFF / Eye interaction** runs MediaPipe Face Landmarker for one face. Head direction and eye-local iris movement are combined into five directions with an automatic baseline. Reopening after a blink injects a stimulus in that direction; reopening after at least 1200ms of eye closure injects a stronger stimulus. Closed eyes stop reaction-diffusion steps independently of the Pause button.
+- **Camera in 3D — OFF / Reflection** maps live video onto the surface. Try Torus → Metal → Sensors → Reflection. Adjust strength and blur (0–100%, initially 70% and 20%). Front mirrors the image. Choose Rear on supported devices. Rough finishes soften reflections. Pause freezes pattern growth while the camera keeps running. PNG export excludes the reflection. Camera mode, lens and reflection controls are never saved in presets.
 
-Phone motion and Audio noise controls appear when the viewport is at most 820px wide or the pointer is coarse. Missing APIs show as Unavailable. Eye interaction is available in the normal control panel on desktop and mobile. Sensor permissions are requested after a button action. Camera and microphone use require a secure context such as HTTPS or localhost.
+Phone motion and Audio noise controls appear when the viewport is at most 820px wide or the pointer is coarse. Missing APIs show as Unavailable. Sensor permissions are requested after a button action. Camera and microphone use require a secure context such as HTTPS or localhost.
 
-Camera frames and microphone recordings are not stored or uploaded by the app. Camera startup downloads the Face Landmarker model from Google storage and WASM from jsDelivr, so it needs network access. Face Landmarker requests its GPU delegate and can compete with 3D rendering for GPU time.
+Camera frames and microphone recordings are not stored or uploaded by the app. Only Eye interaction loads the MediaPipe module and downloads the Face Landmarker model from Google storage and WASM from jsDelivr, so it needs network access. Reflection uses a Three.js video texture on the device, with no face tracking or external model download.
 
 ## Local Preset Storage
 
@@ -103,7 +104,7 @@ npm run test
 
 Performance depends on resolution, device, and optional camera processing. The simulation runs three steps per animation frame on the main thread; there is no automatic frame-rate adaptation or guaranteed FPS. Reduce Scale if needed. The app is a static client-side app without authentication, a database, or server APIs. It has icons and a web manifest, but no service worker or guaranteed offline camera support.
 
-Eye interaction still has lifecycle gaps: camera background/pagehide cleanup, startup cancellation, resetting closed-eye state on stop or face loss, and a face-loss timeout are not implemented. These are documented separately from the completed behavior in the [face interaction design](docs/face-interaction-design.md#8-残っている設計課題). Stop Camera explicitly when finished; if closed-eye state remains after stopping, reloading resets it. Camera permissions and accuracy still need real-device verification.
+Camera permissions, camera switching and eye tracking accuracy still need real-device verification. See the [face interaction design](docs/face-interaction-design.md#8-残っている設計課題).
 
 The footer version is currently a fixed UI string (`v1.0.0`); `package.json` still declares `0.1.0`. They are not automatically synchronized.
 

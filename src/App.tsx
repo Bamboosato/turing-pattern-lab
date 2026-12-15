@@ -4,7 +4,7 @@ import { Slider } from './components/Slider';
 import { SimulationCanvas } from './components/SimulationCanvas';
 import { SurfaceControls, SurfaceTools } from './components/SurfaceControls';
 import { useSurface } from './components/useSurface';
-import { FaceInteractionPanel } from './components/FaceInteractionPanel';
+import { CameraPanel } from './components/CameraPanel';
 import type { EyeEvent } from './simulation/faceInteraction';
 import { patternPresets, defaultPreset } from './presets/presets';
 import {
@@ -1043,17 +1043,30 @@ function App() {
               />
             </section>
             <section hidden={section !== 'Sensors'}>
-              <div className="between">
-                <h2>Sensor inputs</h2>
-                {count > 0 && (
-                  <button className="link" onClick={stopAll}>
-                    Turn all off
-                  </button>
-                )}
-              </div>
-              <p>
-                Inputs stay on when you change panels. Camera and microphone data are processed on
-                this device.
+              {/* 2Dと3Dをまたぐときだけカメラを破棄し、3D同士では映像を維持する。 */}
+              <CameraPanel
+                key={cameraKey + (active ? '-3D' : '-2D')}
+                onStopAll={count > 0 ? stopAll : undefined}
+                is3D={active}
+                ready={!active || status === 'ready'}
+                renderer={surface.renderer}
+                onEnabled={(enabled) => {
+                  setCameraEnabled(enabled);
+                  if (!enabled) stimulusRef.current = null;
+                }}
+                onEyeClosedChange={(closed) => {
+                  eyeClosedRef.current = closed;
+                }}
+                onEyeEvent={(event: EyeEvent, position) => {
+                  stimulusRef.current = {
+                    ...position,
+                    strength: event === 'longClose' ? 0.95 : 0.58,
+                  };
+                }}
+              />
+              <p className="sensor-note">
+                Inputs stay on across tabs. Switching between 2D and 3D turns the camera off.
+                Video and audio are processed on this device.
               </p>
               {isMotionControlVisible && (
                 <div className="motion-control" aria-label="Phone motion pattern disturbance">
@@ -1114,20 +1127,6 @@ function App() {
                   />
                 </div>
               )}
-
-              <FaceInteractionPanel
-                key={cameraKey}
-                onEnabled={setCameraEnabled}
-                onEyeClosedChange={(closed) => {
-                  eyeClosedRef.current = closed;
-                }}
-                onEyeEvent={(event: EyeEvent, position) => {
-                  stimulusRef.current = {
-                    ...position,
-                    strength: event === 'longClose' ? 0.95 : 0.58,
-                  };
-                }}
-              />
             </section>
           </div>
         </aside>
