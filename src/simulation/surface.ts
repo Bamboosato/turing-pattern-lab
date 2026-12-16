@@ -2,7 +2,16 @@ import { patternIntensity } from './render';
 import type { Appearance } from './material';
 import type { SimulationSize } from './size';
 
-export type SurfaceMode = 'Terrain' | 'Torus' | 'Sphere';
+export const SURFACE_MODES = ['Terrain', 'Torus', 'Sphere', 'Cylinder', 'Capsule', 'Torus Knot'] as const;
+export type SurfaceMode = (typeof SURFACE_MODES)[number];
+
+export function isSurfaceMode(value: unknown): value is SurfaceMode {
+  return SURFACE_MODES.some(mode => mode === value);
+}
+
+export function wrapsVertically(mode: SurfaceMode) {
+  return mode === 'Torus' || mode === 'Torus Knot';
+}
 
 export type SurfaceSettings = {
   mode: '2D' | SurfaceMode;

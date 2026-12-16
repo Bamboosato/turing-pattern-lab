@@ -210,7 +210,7 @@ export function SurfaceControls({
           )}
         </>
       ) : (
-        <p>Choose Terrain, Torus or Sphere to adjust the material, height and lighting.</p>
+        <p>Choose a 3D shape to adjust the material, height and lighting.</p>
       )}
     </>
   );

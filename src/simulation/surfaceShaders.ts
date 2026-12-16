@@ -6,15 +6,16 @@ uniform sampler2D field;
 uniform vec2 cell;
 uniform float relief;
 uniform bool ring;
-uniform bool sphere;
+uniform bool knot;
+uniform float meridian;
 varying vec2 mirrorPlane;
 varying vec2 planeNormal;
 varying vec3 surfaceNormal;
 varying vec2 fieldUv;
 
 float displacement(vec2 p) {
-  // 球の極で経度ごとに高さが変わると頂点が離れて穴が開く。
-  float fade = sphere ? smoothstep(0.0, 0.06, min(p.y, 1.0 - p.y)) : 1.0;
+  // 経度が集まる極・端面中心では変位をゼロにして穴を防ぐ。
+  float fade = meridian > 0.0 ? smoothstep(0.0, 0.06, min(p.y, 1.0 - p.y)) : 1.0;
   return relief * fade * (texture2D(field, p).r - 0.5);
 }
 
@@ -34,10 +35,19 @@ void main() {
   if (ring) {
     tangent = normalize(vec3(-position.y, position.x, 0.0));
     span = 6.283185 * vec2(length(position.xy), 0.28);
-  } else if (sphere) {
+  } else if (knot) {
+    // (2,3)トーラス結び目の中心線の微分から、管に沿う接線を求める。
+    float a = uv.x * 6.283185;
+    vec3 radial = vec3(cos(2.0*a), sin(2.0*a), 0.0);
+    vec3 around = vec3(-radial.y, radial.x, 0.0);
+    vec3 velocity = (4.0 + 2.0*cos(3.0*a)) * around
+      - 3.0*sin(3.0*a) * radial + vec3(0.0, 0.0, 3.0*cos(3.0*a));
+    tangent = normalize(velocity);
+    span = 6.283185 * vec2(0.28 * length(velocity), 0.145);
+  } else if (meridian > 0.0) {
     float a = uv.x * 6.283185;
     tangent = vec3(sin(a), 0.0, cos(a));
-    span = 6.283185 * vec2(max(0.12, length(position.xz)), 0.45);
+    span = vec2(6.283185 * max(0.12, length(position.xz)), meridian);
   }
   vec3 bitangent = cross(normal, tangent);
   slope /= span;
@@ -59,7 +69,8 @@ uniform float rough, metal, emission, direction, strength;
 uniform sampler2D reflectionMap;
 uniform vec2 reflectionScale;
 uniform float reflectionStrength, reflectionBlur;
-uniform bool ring, sphere;
+uniform bool ring, knot;
+uniform float meridian;
 varying vec2 mirrorPlane;
 varying vec2 planeNormal;
 varying vec3 surfaceNormal;
@@ -120,7 +131,7 @@ void main() {
   lit += strength * (shine * (1.0 - rough) + edge * rim);
   if (reflectionStrength > 0.0) {
     // 曲面では法線による球面マッピング、Terrainでは平面の位置に起伏を加える。
-    vec2 offset = (ring || sphere)
+    vec2 offset = (ring || knot || meridian > 0.0)
       ? n.xy * 0.46 + mirrorPlane * 0.04
       : mirrorPlane * 0.52 + (n.xy - planeNormal) * 0.33;
     vec2 uv = clamp(offset, -0.5, 0.5) * reflectionScale + 0.5;
