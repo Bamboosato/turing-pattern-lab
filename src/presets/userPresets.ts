@@ -3,7 +3,7 @@ import { normalizeHexColor, type PatternPalette } from '../simulation/palette';
 import { isSeedMode } from '../simulation/seedModes';
 import { parseAppearance } from '../simulation/material';
 import { SIMULATION_SCALE_RANGE } from '../simulation/size';
-import { MAX_ZOOM, MIN_ZOOM, maxPolarAngle, type SavedView } from '../simulation/surface';
+import { MAX_ZOOM, MIN_ZOOM, isSurfaceMode, maxPolarAngle, type SavedView } from '../simulation/surface';
 import type { ReactionDiffusionParams, SeedMode } from '../simulation/types';
 import type { PatternPreset } from './presets';
 
@@ -169,7 +169,7 @@ function parseView(value: unknown): SavedView | null {
   if (!isRecord(value)) return null;
   const { mode, height, autoRotate, azimuth, polar, zoom } = value;
   if (mode === '2D') return { mode };
-  if (mode !== 'Terrain' && mode !== 'Sphere' && mode !== 'Torus') return null;
+  if (!isSurfaceMode(mode)) return null;
   if (
     typeof height !== 'number' || height < 0 || height > 200 || height % 5 !== 0 ||
     typeof autoRotate !== 'boolean' ||

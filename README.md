@@ -10,11 +10,11 @@ Natural patterns such as animal markings, fish spots, shell patterns, and organi
 
 ## Implemented Features
 
-The app starts in 2D with the Zebra preset. All four views share one two-dimensional Gray-Scott simulation.
+The app starts in 2D with the Zebra preset. The flat view and six 3D shapes share one two-dimensional Gray-Scott simulation.
 
 | Control | Behavior |
 | --- | --- |
-| 2D / Terrain / Torus / Sphere | Switch between a flat image, raised landscape, ring, and globe without restarting the simulation. The concentration of B drives color and relief. |
+| 2D / 3D shapes | Choose Terrain, Torus, Sphere, Cylinder, Capsule or Torus Knot from fixed thumbnails. In 3D, tap the shape name to reopen the gallery or use the previous and next buttons to compare shapes. Switching keeps the current pattern and pause state. |
 | Height | Adjust relief from 0% to 200%. At 0% the pattern follows the smooth base shape. |
 | Rotate / Draw | In 3D, switch between camera controls and painting directly on the visible surface. Available in fullscreen too. |
 | Auto rotate / Reset view | Orbit automatically or restore the initial camera position and zoom. Draw temporarily suspends automatic rotation. Pause only stops simulation steps. |
@@ -32,7 +32,7 @@ The app starts in 2D with the Zebra preset. All four views share one two-dimensi
 | Save PNG | Downloads `turing-pattern.png` at the simulation resolution in 2D or the rendering resolution in 3D, including the current view, lighting and background. |
 | Fullscreen | Uses the native Fullscreen API for the Canvas stage. If unavailable or rejected, opens an in-page Canvas View. Use Exit to return; Escape also exits Canvas View. |
 
-In 2D or 3D Draw mode, tap or drag to inject chemical B, even while paused. Each stroke follows the visible surface at the start of the stroke. The background and the hole in the ring have no effect. In Rotate mode, drag to orbit and pinch or scroll to zoom. With the canvas focused, use the arrow keys, +/− and Home. Entering, leaving or resizing a presentation view can change the simulation dimensions and restart the pattern.
+In 2D or 3D Draw mode, tap or drag to inject chemical B, even while paused. Each stroke follows the visible surface at the start of the stroke. Draw skips gaps and paints only the front strand at knot crossings. In Rotate mode, drag to orbit and pinch or scroll to zoom. With the canvas focused, use the arrow keys, +/− and Home. Entering, leaving or resizing a presentation view can change the simulation dimensions and restart the pattern.
 
 Three.js loads on the first 3D selection. If the module cannot load, WebGL 2 is unavailable or the graphics context is lost, the app returns to 2D. Select a 3D view to retry. Reload if the module is still unavailable. Returning to 2D releases 3D resources and resets the camera.
 
@@ -40,7 +40,7 @@ The viewer stays above the scrolling controls on portrait phones and beside them
 
 ## Optional Sensor Inputs
 
-Inputs stay enabled across settings panels. The camera starts **OFF**. Switching between 2D and 3D (including preset restores) stops it. Moving between Terrain, Torus and Sphere keeps Reflection running. Hiding the page turns the camera off. Returning to the page never starts it automatically. The Sensors badge counts active and starting inputs. Use Turn all off to stop them together, including pending requests. In fullscreen use Stop sensors.
+Inputs stay enabled across settings panels. The camera starts **OFF**. Switching between 2D and 3D (including preset restores) stops it. Switching between 3D shapes keeps Reflection running. Hiding the page turns the camera off. Returning to the page never starts it automatically. The Sensors badge counts active and starting inputs. Use Turn all off to stop them together, including pending requests. In fullscreen use Stop sensors.
 
 - **Phone motion:** Enable Shake / Stop Shake toggles disturbance from device motion. Sensitivity is 50%–200% in steps of 10%, initially 100%.
 - **Audio noise:** Enable Audio / Stop Audio uses microphone volume and low/mid/high frequency energy to disturb the simulation. Mid-band energy temporarily modulates simulation parameters without changing the Feed/Kill controls. Sensitivity is 50%–200% in steps of 10%, initially 100%. Going to the background stops the microphone; enable it again manually after returning.

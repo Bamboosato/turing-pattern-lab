@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon, Logo } from './components/Icons';
 import { Slider } from './components/Slider';
 import { SimulationCanvas } from './components/SimulationCanvas';
+import { ShapePicker } from './components/ShapePicker';
 import { SurfaceControls, SurfaceTools } from './components/SurfaceControls';
 import { useSurface } from './components/useSurface';
 import { CameraPanel } from './components/CameraPanel';
@@ -808,21 +809,13 @@ function App() {
       <main className={isPresentationView ? 'expanded' : ''}>
         <div ref={canvasStageRef} className="viewer" role="region" aria-label="Pattern viewer">
           <div className="views">
-            <div className="seg" role="group" aria-label="Pattern view">
-              {(['2D', 'Terrain', 'Torus', 'Sphere'] as const).map((mode) => (
-                <button
-                  key={mode}
-                  aria-pressed={settings.mode === mode}
-                  onClick={() => {
-                    if (!active && mode !== '2D' && section !== 'Sensors') showSection('Surface');
-                    surface.select(mode);
-                  }}
-                >
-                  <Icon name={mode} />
-                  {mode}
-                </button>
-              ))}
-            </div>
+            <ShapePicker
+              mode={settings.mode}
+              onSelect={(mode) => {
+                if (!active && mode !== '2D' && section !== 'Sensors') showSection('Surface');
+                surface.select(mode);
+              }}
+            />
             <button
               className="square"
               disabled={!canFullscreen}

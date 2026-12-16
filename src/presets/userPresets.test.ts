@@ -63,11 +63,16 @@ describe('user presets', () => {
       createUserPreset({ ...base, view: { mode: 'Terrain', ...camera } }),
       createUserPreset({ ...base, view: { mode: 'Torus', ...camera, height: 200 } }),
       createUserPreset({ ...base, view: { mode: 'Sphere', ...camera, polar: 2.8, zoom: 0.6 } }),
+      createUserPreset({ ...base, view: { mode: 'Cylinder', ...camera } }),
+      createUserPreset({ ...base, view: { mode: 'Capsule', ...camera } }),
+      createUserPreset({ ...base, view: { mode: 'Torus Knot', ...camera } }),
     ];
     saveUserPresets(presets, storage);
     const restored = loadUserPresets(storage);
     expect(restored).toEqual(presets);
-    expect(restored.map(p => p.view?.mode)).toEqual(['2D', 'Terrain', 'Torus', 'Sphere']);
+    expect(restored.map(p => p.view?.mode)).toEqual([
+      '2D', 'Terrain', 'Torus', 'Sphere', 'Cylinder', 'Capsule', 'Torus Knot',
+    ]);
     expect(restored[1].view).toEqual({ mode: 'Terrain', ...camera });
   });
 

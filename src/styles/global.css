@@ -139,6 +139,131 @@ main {
 .views {
   justify-content: center;
   position: relative;
+  container-type: inline-size;
+}
+.shape-picker {
+  display: flex;
+  flex: 0 1 390px;
+  gap: 6px;
+  min-width: 0;
+}
+.shape-picker > button {
+  min-width: 44px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+.shape-picker .shape-trigger {
+  flex: 1;
+  justify-content: flex-start;
+}
+.shape-trigger > svg {
+  margin-left: auto;
+  color: var(--accent);
+}
+.shape-trigger img {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+.shape-samples {
+  display: flex;
+}
+.shape-samples img + img {
+  margin-left: -10px;
+}
+.shape-picker .previous svg {
+  transform: rotate(90deg);
+}
+.shape-picker .next svg {
+  transform: rotate(-90deg);
+}
+.shape-picker > .next,
+.shape-picker > .previous {
+  padding: 0;
+}
+.shape-dialog {
+  width: min(520px, 94vw);
+  max-height: 92dvh;
+  padding: 8px clamp(10px, 3vw, 20px) 18px;
+}
+.shape-dialog .between {
+  margin-bottom: 8px;
+}
+.shape-dialog .between button {
+  width: 44px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+.shape-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(6px, 2vw, 12px);
+}
+.shape-grid button {
+  flex-direction: column;
+  position: relative;
+  padding: 6px 2px 10px;
+  gap: 4px;
+  background: var(--bg);
+  font-size: clamp(12px, 3.5vw, 14px);
+}
+.shape-grid button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.shape-grid svg {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  background: var(--bg);
+  border-radius: 50%;
+}
+.shape-grid img {
+  width: min(94%, 128px, 30dvh);
+  aspect-ratio: 1;
+  border-radius: 12px;
+}
+@container (max-width: 430px) {
+  .shape-picker > button {
+    padding: 0 7px;
+    font-size: 13px;
+    gap: 5px;
+  }
+  .flat-button svg {
+    display: none;
+  }
+}
+@container (max-width: 359px) {
+  .shape-picker {
+    gap: 3px;
+  }
+  .shape-trigger > img {
+    display: none;
+  }
+  .shape-picker > button {
+    font-size: 12px;
+    padding: 0 4px;
+  }
+}
+@media (max-height: 460px) {
+  .shape-grid img {
+    width: min(80px, 20dvh);
+  }
+  .shape-dialog {
+    width: min(420px, 94vw);
+    padding: 4px 12px 10px;
+  }
+  .shape-dialog .between {
+    margin-bottom: 2px;
+  }
+  .shape-grid {
+    gap: 6px;
+  }
+  .shape-grid button {
+    padding: 3px 0;
+    font-size: 12px;
+  }
 }
 .square {
   position: absolute;
@@ -616,9 +741,6 @@ form .pair {
   }
 }
 @media (max-width: 910px) {
-  .views .seg svg {
-    display: none;
-  }
   .viewer {
     gap: 6px;
     padding: 10px;
@@ -852,7 +974,6 @@ form .pair {
     padding: 3px 6px;
   }
   .tools .seg svg,
-  .views .seg svg,
   nav svg,
   .hint,
   .size {

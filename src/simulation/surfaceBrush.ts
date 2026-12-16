@@ -3,7 +3,7 @@ import {
 } from 'three';
 import { injectActivator } from './brush';
 import { getGestureBrushRadius } from './brushSize';
-import type { SurfaceMode } from './surface';
+import { wrapsVertically, type SurfaceMode } from './surface';
 import type { SimulationState } from './types';
 
 type Point = { x: number; y: number };
@@ -105,7 +105,7 @@ export function createSurfaceBrush(
     // 1フレームにつき入力範囲だけを一度読み戻す。
     renderer.readRenderTargetPixels(target, left, bottom, w, h, pixels);
     const radius = getGestureBrushRadius(state, scale);
-    const options = { radius, strength: 0.58, wrapX: mode !== 'Terrain', wrapY: mode === 'Torus' };
+    const options = { radius, strength: 0.58, wrapX: mode !== 'Terrain', wrapY: wrapsVertically(mode) };
     let last: Point | undefined;
     for (const sample of samples) {
       const index = 4 * ((sample.y - bottom) * w + sample.x - left);

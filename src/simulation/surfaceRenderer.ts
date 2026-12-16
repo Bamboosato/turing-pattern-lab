@@ -1,25 +1,19 @@
 import {
-  Color, DataTexture, LinearFilter, Mesh, OrthographicCamera, PlaneGeometry,
-  RedFormat, RepeatWrapping, Scene, ShaderMaterial, SphereGeometry, TorusGeometry,
+  Color, DataTexture, LinearFilter, Mesh, OrthographicCamera,
+  RedFormat, RepeatWrapping, Scene, ShaderMaterial,
   LinearMipmapLinearFilter, Vector2, VideoTexture, WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { PatternPalette } from './palette';
 import type { SimulationState } from './types';
 import {
-  MAX_ZOOM, MIN_ZOOM, maxPolarAngle, surfaceSegments, surfaceViewport, writeSurfaceField,
+  MAX_ZOOM, MIN_ZOOM, maxPolarAngle, surfaceViewport, writeSurfaceField,
   type SurfaceMode, type SurfaceSettings, type SurfaceCamera,
 } from './surface';
 import { surfaceVertex, surfaceFragment } from './surfaceShaders';
 import { createSurfaceBrush } from './surfaceBrush';
 import { MATERIALS } from './material';
-
-function geometryFor(mode: SurfaceMode, state: SimulationState) {
-  const { u, v } = surfaceSegments(state);
-  if (mode === 'Sphere') return new SphereGeometry(0.9, u, v);
-  if (mode === 'Torus') return new TorusGeometry(0.68, 0.28, v, u);
-  return new PlaneGeometry(1.55, 1.55, u, v);
-}
+import { geometryFor } from './surfaceGeometry';
 
 export function createSurfaceRenderer(canvas: HTMLCanvasElement, onFailure: () => void) {
   const context = canvas.getContext('webgl2', { antialias: true, alpha: false });
@@ -37,6 +31,7 @@ export function createSurfaceRenderer(canvas: HTMLCanvasElement, onFailure: () =
   controls.minZoom = MIN_ZOOM;
   controls.maxZoom = MAX_ZOOM;
   controls.saveState();
+  const initialOrientation = camera.quaternion.clone();
 
   function keyDown(event: KeyboardEvent) {
     if (!controls.enabled || event.altKey || event.metaKey || event.ctrlKey) return;
@@ -81,7 +76,8 @@ export function createSurfaceRenderer(canvas: HTMLCanvasElement, onFailure: () =
     cell: { value: new Vector2() },
     relief: { value: 0 },
     ring: { value: false },
-    sphere: { value: false },
+    knot: { value: false },
+    meridian: { value: 0 },
     backgroundColor: { value: new Color() },
     materialColor: { value: new Color() },
     styleId: { value: 0 },
@@ -142,11 +138,8 @@ export function createSurfaceRenderer(canvas: HTMLCanvasElement, onFailure: () =
     }
     currentState = state;
     const field = uniforms.field.value;
-    if (currentMode !== mode || field?.image.width !== state.width || field.image.height !== state.height) {
-      if (mesh) {
-        scene.remove(mesh);
-        mesh.geometry.dispose();
-      }
+    const resized = field?.image.width !== state.width || field.image.height !== state.height;
+    if (resized) {
       field?.dispose();
       pixels = new Uint8Array(state.b.length);
       const texture = new DataTexture(pixels, state.width, state.height, RedFormat);
@@ -154,11 +147,26 @@ export function createSurfaceRenderer(canvas: HTMLCanvasElement, onFailure: () =
       texture.wrapS = texture.wrapT = RepeatWrapping;
       uniforms.field.value = texture;
       uniforms.cell.value.set(1 / state.width, 1 / state.height);
+    }
+    if (currentMode !== mode || resized) {
+      if (mesh) {
+        scene.remove(mesh);
+        mesh.geometry.dispose();
+      }
+      const { geometry, meridian } = geometryFor(mode, state);
       uniforms.ring.value = mode === 'Torus';
-      uniforms.sphere.value = mode === 'Sphere';
-      mesh = new Mesh(geometryFor(mode, state), material);
-      if (mode === 'Sphere') mesh.rotation.y = -Math.PI / 2;
-      else mesh.rotation.x = -Math.PI / 2;
+      uniforms.knot.value = mode === 'Torus Knot';
+      uniforms.meridian.value = meridian;
+      mesh = new Mesh(geometry, material);
+      if (mode === 'Torus Knot') {
+        mesh.quaternion.copy(initialOrientation);
+        mesh.rotateZ(Math.PI / 2);
+      } else if (meridian > 0) {
+        mesh.rotation.y = -Math.PI / 2;
+        if (mode !== 'Sphere') mesh.rotation.x = -0.32;
+      } else {
+        mesh.rotation.x = -Math.PI / 2;
+      }
       scene.add(mesh);
       controls.maxPolarAngle = maxPolarAngle(mode);
       currentMode = mode;
@@ -190,7 +198,8 @@ export function createSurfaceRenderer(canvas: HTMLCanvasElement, onFailure: () =
     uniforms.emission.value = finish.emission / 100;
     uniforms.direction.value = finish.direction * Math.PI / 180;
     uniforms.strength.value = finish.intensity / 100;
-    uniforms.relief.value = (height / 100) * (mode === 'Sphere' ? 0.105 : 0.07);
+    const relief = mode === 'Sphere' ? 0.105 : mode === 'Torus Knot' ? 0.045 : 0.07;
+    uniforms.relief.value = (height / 100) * relief;
     renderer.render(scene, camera);
   }
 
